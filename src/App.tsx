@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import {
   LayoutDashboard,
@@ -10,6 +9,7 @@ import {
   ArrowUpLeft,
   Search,
   X,
+  Pencil,
 } from 'lucide-react'
 
 type Account = {
@@ -36,6 +36,8 @@ function App() {
   const [title, setTitle] = useState('')
   const [cardNumber, setCardNumber] = useState('')
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editForm, setEditForm] = useState<Account | null>(null)
 
   function addAccount(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -58,6 +60,25 @@ function App() {
     setExpiryYear('')
     setPersonalCode('')
     setShowModal(false)
+  }
+
+  function openAccountDetails(account: Account) {
+    setSelectedAccount(account)
+    setEditForm({ ...account })
+    setIsEditing(false)
+  }
+
+  function saveAccountEdits(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!editForm) return
+
+    setAccounts((currentAccounts) =>
+      currentAccounts.map((account) =>
+        account.id === editForm.id ? editForm : account,
+      ),
+    )
+    setSelectedAccount(editForm)
+    setIsEditing(false)
   }
 
   return (
@@ -178,7 +199,7 @@ function App() {
 
   <button
     className="outline-button"
-    onClick={() => setSelectedAccount(account)}
+    onClick={() => openAccountDetails(account)}
   >
     مشاهده اطلاعات
   </button>
@@ -305,49 +326,175 @@ function App() {
       )}
 
 
-{selectedAccount && (
+{selectedAccount && editForm && (
   <div
     className="modal-overlay"
     onClick={() => setSelectedAccount(null)}
   >
     <div
-      className="modal"
+      className="modal account-modal"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="modal-header">
         <div>
-          <h3>جزئیات حساب بانکی</h3>
-          <p>اطلاعات حساب انتخاب‌شده</p>
+          <h3>{isEditing ? 'ویرایش حساب بانکی' : 'جزئیات حساب بانکی'}</h3>
+          <p>{isEditing ? 'اطلاعات حساب را تغییر دهید.' : 'اطلاعات حساب انتخاب‌شده'}</p>
         </div>
 
         <button
           className="icon-button"
           onClick={() => setSelectedAccount(null)}
+          aria-label="بستن"
         >
           <X size={20} />
         </button>
       </div>
 
-      <div className="account-details">
-        <label>نام بانک</label>
-        <div>{selectedAccount.bank}</div>
+      {isEditing ? (
+        <form className="edit-account-form" onSubmit={saveAccountEdits}>
+          <label>نام بانک</label>
+          <input
+            required
+            value={editForm.bank}
+            onChange={(e) => setEditForm({ ...editForm, bank: e.target.value })}
+            placeholder="مثلاً بانک ملت"
+          />
 
-        <label>عنوان حساب</label>
-        <div>{selectedAccount.title}</div>
+          <label>عنوان حساب</label>
+          <input
+            required
+            value={editForm.title}
+            onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+            placeholder="مثلاً حساب پس‌انداز"
+          />
 
-        <label>شماره کارت</label>
-        <div dir="ltr" className="detail-card-number">
-          {selectedAccount.cardNumber.replace(
-            /(\d{4})(?=\d)/g,
-            '$1 '
-          )}
-        </div>
+          <label>شماره کارت</label>
+          <input
+            required
+            maxLength={19}
+            inputMode="numeric"
+            dir="ltr"
+            value={editForm.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}
+            onChange={(e) =>
+              setEditForm({
+                ...editForm,
+                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 16),
+              })
+            }
+            placeholder="6104 3376 9458 6487"
+          />
 
-        <div className="detail-item">
-        <span>کد شخصی کارت</span>
-       <div>{selectedAccount.personalCode}</div>
-      </div>
-      </div>
+          <label>Cvv2</label>
+          <input
+            required
+            type="password"
+            minLength={3}
+            maxLength={4}
+            inputMode="numeric"
+            pattern="[0-9]{3,4}"
+            value={editForm.personalCode}
+            onChange={(e) =>
+              setEditForm({
+                ...editForm,
+                personalCode: e.target.value.replace(/\D/g, '').slice(0, 4),
+              })
+            }
+            dir="ltr"
+          />
+
+          <div className="expiry-fields">
+            <div>
+              <label>ماه انقضا</label>
+              <input
+                required
+                maxLength={2}
+                inputMode="numeric"
+                pattern="0[1-9]|1[0-2]"
+                value={editForm.expiryMonth}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    expiryMonth: e.target.value.replace(/\D/g, '').slice(0, 2),
+                  })
+                }
+                dir="ltr"
+              />
+            </div>
+            <div>
+              <label>سال انقضا</label>
+              <input
+                required
+                maxLength={2}
+                inputMode="numeric"
+                pattern="[0-9]{2}"
+                value={editForm.expiryYear}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    expiryYear: e.target.value.replace(/\D/g, '').slice(0, 2),
+                  })
+                }
+                dir="ltr"
+              />
+            </div>
+          </div>
+
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="outline-button"
+              onClick={() => {
+                setEditForm({ ...selectedAccount })
+                setIsEditing(false)
+              }}
+            >
+              انصراف
+            </button>
+            <button className="primary-button" type="submit">ذخیره تغییرات</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="account-details">
+            <div className="detail-item">
+              <span>نام بانک</span>
+              <strong>{selectedAccount.bank}</strong>
+            </div>
+
+            <div className="detail-item">
+              <span>عنوان حساب</span>
+              <strong>{selectedAccount.title}</strong>
+            </div>
+
+            <div className="detail-item">
+              <span>شماره کارت</span>
+              <strong dir="ltr">
+                {selectedAccount.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}
+              </strong>
+            </div>
+
+            <div className="detail-item">
+              <span>Cvv2</span>
+              <strong dir="ltr">••••</strong>
+            </div>
+
+            <div className="detail-item">
+              <span>انقضا</span>
+              <strong dir="ltr">
+                {selectedAccount.expiryMonth}/{selectedAccount.expiryYear}
+              </strong>
+            </div>
+          </div>
+
+          <button
+            className="primary-button edit-button"
+            onClick={() => setIsEditing(true)}
+          >
+            <Pencil size={17} />
+            ویرایش اطلاعات
+          </button>
+        </>
+      )}
     </div>
   </div>
 )}
