@@ -593,6 +593,119 @@ button {
   gap: 8px;
 }
 
+/* Authentication Pages */
+
+.logout-button {
+  width: 100%;
+  margin-top: 14px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid #3a3547;
+  background: #181824;
+  color: #d4d4d8;
+  font-size: 12px;
+}
+
+.logout-button:hover {
+  background: #292938;
+}
+
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at top, #251447 0, #09090f 55%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 460px;
+  background: #171722;
+  border: 1px solid #343445;
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 18px 60px #0008;
+}
+
+.auth-brand {
+  margin-bottom: 28px;
+}
+
+.auth-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.auth-subtitle {
+  margin: 0 0 20px;
+  color: #a1a1aa;
+  font-size: 13px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form label {
+  margin: 12px 0 8px;
+  color: #d4d4d8;
+  font-size: 12px;
+}
+
+.auth-form input {
+  width: 100%;
+  background: #0e0e17;
+  color: white;
+  border: 1px solid #343445;
+  border-radius: 10px;
+  padding: 13px;
+  outline: none;
+}
+
+.auth-form input:focus {
+  border-color: #8b5cf6;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.auth-grid div {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.auth-error {
+  margin-top: 14px;
+  border: 1px solid #7f1d1d;
+  background: #3a171d;
+  color: #fecaca;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+}
+
+.auth-switch {
+  width: 100%;
+  margin-top: 16px;
+  background: transparent;
+  color: #c4b5fd;
+  font-size: 12px;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     width: 190px;
@@ -642,6 +755,10 @@ button {
   }
 
   .account-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-grid {
     grid-template-columns: 1fr;
   }
 }

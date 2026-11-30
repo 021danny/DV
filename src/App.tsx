@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   LayoutDashboard,
   CreditCard,
@@ -10,29 +10,32 @@ import {
   Search,
   X,
   Pencil,
-  Eye,
-  EyeOff,
   Trash2,
+  LogOut,
 } from 'lucide-react'
 
 type Account = {
-  id: number
+  id: string
   bank: string
   title: string
   expiryMonth: string
   expiryYear: string
-  personalCode: string
   cardNumber: string
   color: string
 }
 
-function App() {
-  const [accounts, setAccounts] = useState<Account[]>([
-    
-  ])
+type User = {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+}
 
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000'
+
+function App() {
+  const [accounts, setAccounts] = useState<Account[]>([])
   const [showModal, setShowModal] = useState(false)
-  const [personalCode, setPersonalCode] = useState('')
   const [expiryMonth, setExpiryMonth] = useState('')
   const [expiryYear, setExpiryYear] = useState('')
   const [bank, setBank] = useState('بانک ملت')
@@ -41,65 +44,282 @@ function App() {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState<Account | null>(null)
-  const [showCvv, setShowCvv] = useState(false)
 
-  function addAccount(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
+  const [authChecked, setAuthChecked] = useState(false)
+  const [authView, setAuthView] = useState<'login' | 'register'>('login')
+  const [authError, setAuthError] = useState('')
+  const [csrfToken, setCsrfToken] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
 
-    const newAccount: Account = {
-      id: Date.now(),
-      bank,
-      title,
-      cardNumber,
-      color: '#8b5cf6',
-      personalCode: personalCode,
-      expiryMonth,
-      expiryYear,
+  function accountFromApi(account: {
+    id: string
+    bankName: string
+    title: string
+    cardLastFour: string
+    expiryMonth: string
+    expiryYear: string
+    color: string
+  }): Account {
+    return {
+      id: account.id,
+      bank: account.bankName,
+      title: account.title,
+      cardNumber: account.cardLastFour,
+      expiryMonth: account.expiryMonth,
+      expiryYear: account.expiryYear,
+      color: account.color,
     }
+  }
 
-    setAccounts([...accounts, newAccount])
-    setTitle('')
-    setCardNumber('')
-    setExpiryMonth('')
-    setExpiryYear('')
-    setPersonalCode('')
-    setShowModal(false)
+  async function loadAccounts() {
+    const response = await fetch(`${API_URL}/api/accounts`, { credentials: 'include' })
+    if (!response.ok) return
+    const data = await response.json()
+    setAccounts(data.accounts.map(accountFromApi))
+  }
+
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        const csrfResponse = await fetch(`${API_URL}/api/auth/csrf`, { credentials: 'include' })
+        if (csrfResponse.ok) {
+          const csrfData = await csrfResponse.json()
+          setCsrfToken(csrfData.csrfToken)
+        }
+
+        const meResponse = await fetch(`${API_URL}/api/auth/me`, { credentials: 'include' })
+        if (meResponse.ok) {
+          const meData = await meResponse.json()
+          setCurrentUser(meData.user)
+
+          const accountsResponse = await fetch(`${API_URL}/api/accounts`, { credentials: 'include' })
+          if (accountsResponse.ok) {
+            const accountsData = await accountsResponse.json()
+            setAccounts(accountsData.accounts.map((account: {
+              id: string
+              bankName: string
+              title: string
+              cardLastFour: string
+              expiryMonth: string
+              expiryYear: string
+              color: string
+            }) => ({
+              id: account.id,
+              bank: account.bankName,
+              title: account.title,
+              cardNumber: account.cardLastFour,
+              expiryMonth: account.expiryMonth,
+              expiryYear: account.expiryYear,
+              color: account.color,
+            })))
+          }
+        }
+      } finally {
+        setAuthChecked(true)
+      }
+    }
+    void checkSession()
+  }, [])
+
+  async function authenticatedRequest(path: string, options: RequestInit = {}) {
+    const response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken,
+        ...options.headers,
+      },
+    })
+
+    if (response.status === 204) return null
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.message || 'درخواست ناموفق بود.')
+    return data
+  }
+
+  async function addAccount(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    try {
+      const data = await authenticatedRequest('/api/accounts', {
+        method: 'POST',
+        body: JSON.stringify({
+          bankName: bank,
+          title,
+          cardLastFour: cardNumber,
+          expiryMonth,
+          expiryYear,
+          color: '#8b5cf6',
+        }),
+      })
+      setAccounts((currentAccounts) => [accountFromApi(data.account), ...currentAccounts])
+      setTitle('')
+      setCardNumber('')
+      setExpiryMonth('')
+      setExpiryYear('')
+      setShowModal(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'ثبت حساب ناموفق بود.')
+    }
   }
 
   function openAccountDetails(account: Account) {
     setSelectedAccount(account)
     setEditForm({ ...account })
     setIsEditing(false)
-    setShowCvv(false)
   }
 
-  function saveAccountEdits(e: React.FormEvent<HTMLFormElement>) {
+  async function saveAccountEdits(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!editForm) return
 
-    setAccounts((currentAccounts) =>
-      currentAccounts.map((account) =>
-        account.id === editForm.id ? editForm : account,
-      ),
-    )
-    setSelectedAccount(editForm)
-    setIsEditing(false)
+    try {
+      const data = await authenticatedRequest(`/api/accounts/${editForm.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          bankName: editForm.bank,
+          title: editForm.title,
+          cardLastFour: editForm.cardNumber,
+          expiryMonth: editForm.expiryMonth,
+          expiryYear: editForm.expiryYear,
+          color: editForm.color,
+        }),
+      })
+      const updated = accountFromApi(data.account)
+      setAccounts((currentAccounts) =>
+        currentAccounts.map((account) => account.id === updated.id ? updated : account),
+      )
+      setSelectedAccount(updated)
+      setIsEditing(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'ویرایش حساب ناموفق بود.')
+    }
   }
 
-  function deleteAccount() {
+  async function deleteAccount() {
     if (!selectedAccount) return
 
-    if (!window.confirm(`حساب «${selectedAccount.title || selectedAccount.bank}» حذف شود؟`)) {
-      return
-    }
+    if (!window.confirm(`حساب «${selectedAccount.title || selectedAccount.bank}» حذف شود؟`)) return
 
-    setAccounts((currentAccounts) =>
-      currentAccounts.filter((account) => account.id !== selectedAccount.id),
+    try {
+      await authenticatedRequest(`/api/accounts/${selectedAccount.id}`, { method: 'DELETE' })
+      setAccounts((currentAccounts) =>
+        currentAccounts.filter((account) => account.id !== selectedAccount.id),
+      )
+      setSelectedAccount(null)
+      setEditForm(null)
+      setIsEditing(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'حذف حساب ناموفق بود.')
+    }
+  }
+
+  async function submitAuth(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setAuthError('')
+
+    try {
+      const isRegister = authView === 'register'
+      const body = isRegister
+        ? { firstName, lastName, email, password, confirmPassword }
+        : { email, password }
+
+      const data = await authenticatedRequest(
+        isRegister ? '/api/auth/register' : '/api/auth/login',
+        { method: 'POST', body: JSON.stringify(body) },
+      )
+
+      setCurrentUser(data.user)
+      setPassword('')
+      setConfirmPassword('')
+      await loadAccounts()
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'ورود ناموفق بود.')
+    }
+  }
+
+  async function logout() {
+    try {
+      await authenticatedRequest('/api/auth/logout', { method: 'POST' })
+      setCurrentUser(null)
+      setAccounts([])
+      setAuthView('login')
+      setEmail('')
+      setPassword('')
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'خروج ناموفق بود.')
+    }
+  }
+
+  if (!authChecked) {
+    return <div className="auth-shell" dir="rtl"><div className="auth-card">در حال بررسی نشست...</div></div>
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="auth-shell" dir="rtl">
+        <div className="auth-card">
+          <div className="brand auth-brand">
+            <div className="brand-icon"><Wallet size={24} /></div>
+            <span>Vault</span>
+          </div>
+          <h2>{authView === 'login' ? 'ورود به Vault' : 'ایجاد حساب کاربری'}</h2>
+          <p className="auth-subtitle">
+            {authView === 'login' ? 'برای مدیریت حساب‌های خود وارد شوید.' : 'اطلاعات کاربری خود را وارد کنید.'}
+          </p>
+
+          <form className="auth-form" onSubmit={submitAuth}>
+            {authView === 'register' && (
+              <div className="auth-grid">
+                <div>
+                  <label>نام</label>
+                  <input required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                </div>
+                <div>
+                  <label>نام خانوادگی</label>
+                  <input required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                </div>
+              </div>
+            )}
+
+            <label>ایمیل</label>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
+
+            <label>رمز عبور</label>
+            <input type="password" required minLength={authView === 'register' ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" />
+
+            {authView === 'register' && (
+              <>
+                <label>تکرار رمز عبور</label>
+                <input type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} dir="ltr" />
+              </>
+            )}
+
+            {authError && <div className="auth-error">{authError}</div>}
+
+            <button className="primary-button auth-submit" type="submit">
+              {authView === 'login' ? 'ورود' : 'ثبت‌نام'}
+            </button>
+          </form>
+
+          <button
+            type="button"
+            className="auth-switch"
+            onClick={() => {
+              setAuthError('')
+              setAuthView(authView === 'login' ? 'register' : 'login')
+            }}
+          >
+            {authView === 'login' ? 'حساب ندارید؟ ثبت‌نام کنید' : 'قبلاً حساب دارید؟ وارد شوید'}
+          </button>
+        </div>
+      </div>
     )
-    setSelectedAccount(null)
-    setEditForm(null)
-    setIsEditing(false)
-    setShowCvv(false)
   }
 
   return (
@@ -129,12 +349,16 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="profile">
-            <div className="avatar">D</div>
+            <div className="avatar">{currentUser.firstName.charAt(0).toUpperCase()}</div>
             <div>
-              <strong>کاربر مهمان</strong>
-              <small>حساب شخصی</small>
+              <strong>{currentUser.firstName} {currentUser.lastName}</strong>
+              <small>{currentUser.email}</small>
             </div>
           </div>
+          <button type="button" className="logout-button" onClick={logout}>
+            <LogOut size={17} />
+            خروج از حساب
+          </button>
         </div>
       </aside>
 
@@ -148,7 +372,7 @@ function App() {
           <div className="top-actions">
             <button className="icon-button"><Search size={19} /></button>
             <button className="icon-button"><Bell size={19} /></button>
-            <div className="avatar">D</div>
+            <div className="avatar">{currentUser.firstName.charAt(0).toUpperCase()}</div>
           </div>
         </header>
 
@@ -267,48 +491,20 @@ function App() {
                 placeholder="مثلاً حساب پس‌انداز"
               />
 
-             <label>شماره کارت</label>
+             <label>شماره کارت (فقط ۴ رقم پایانی)</label>
 <input
   type="text"
   required
-  maxLength={19}
-  inputMode="numeric"
-  value={cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}
-  onChange={(e) => {
-    const value = e.target.value.replace(/\D/g, '').slice(0, 16)
-    setCardNumber(value)
-  }}
-  placeholder="6104 3376 9458 6487"
-  dir="ltr"
-/>
-
-
-<label>Cvv2</label>
-<div className="cvv-input-wrapper">
-<input
-  type={showCvv ? 'text' : 'password'}
-  required
-  minLength={3}
   maxLength={4}
   inputMode="numeric"
-  pattern="[0-9]{3,4}"
-  value={personalCode}
+  pattern="[0-9]{4}"
+  value={cardNumber}
   onChange={(e) => {
-    setPersonalCode(e.target.value.replace(/\D/g, '').slice(0, 4))
+    setCardNumber(e.target.value.replace(/\D/g, '').slice(0, 4))
   }}
-  placeholder="کد ۳ یا ۴ رقمی"
+  placeholder="6487"
   dir="ltr"
 />
-<button
-  type="button"
-  className="cvv-toggle"
-  onClick={() => setShowCvv((visible) => !visible)}
-  aria-label={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
-  title={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
->
-  {showCvv ? <EyeOff size={18} /> : <Eye size={18} />}
-</button>
-</div>
 
 
 <div className="expiry-fields">
@@ -400,50 +596,22 @@ function App() {
             placeholder="مثلاً حساب پس‌انداز"
           />
 
-          <label>شماره کارت</label>
+          <label>۴ رقم پایانی کارت (فقط تست)</label>
           <input
             required
-            maxLength={19}
+            maxLength={4}
             inputMode="numeric"
+            pattern="[0-9]{4}"
             dir="ltr"
-            value={editForm.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}
+            value={editForm.cardNumber}
             onChange={(e) =>
               setEditForm({
                 ...editForm,
-                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 16),
+                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 4),
               })
             }
-            placeholder="6104 3376 9458 6487"
+            placeholder="6487"
           />
-
-          <label>Cvv2</label>
-          <div className="cvv-input-wrapper">
-            <input
-              required
-              type={showCvv ? 'text' : 'password'}
-              minLength={3}
-              maxLength={4}
-              inputMode="numeric"
-              pattern="[0-9]{3,4}"
-              value={editForm.personalCode}
-              onChange={(e) =>
-                setEditForm({
-                  ...editForm,
-                  personalCode: e.target.value.replace(/\D/g, '').slice(0, 4),
-                })
-              }
-              dir="ltr"
-            />
-            <button
-              type="button"
-              className="cvv-toggle"
-              onClick={() => setShowCvv((visible) => !visible)}
-              aria-label={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
-              title={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
-            >
-              {showCvv ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          </div>
 
           <div className="expiry-fields">
             <div>
@@ -514,24 +682,6 @@ function App() {
               <strong dir="ltr">
                 {selectedAccount.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}
               </strong>
-            </div>
-
-            <div className="detail-item cvv-detail">
-              <span>Cvv2</span>
-              <div className="cvv-detail-value">
-                <strong dir="ltr">
-                  {showCvv ? selectedAccount.personalCode : '••••'}
-                </strong>
-                <button
-                  type="button"
-                  className="cvv-toggle"
-                  onClick={() => setShowCvv((visible) => !visible)}
-                  aria-label={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
-                  title={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
-                >
-                  {showCvv ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
             </div>
 
             <div className="detail-item">
