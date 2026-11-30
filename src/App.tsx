@@ -16,6 +16,8 @@ type Account = {
   id: number
   bank: string
   title: string
+  expiryMonth: string
+  expiryYear: string
   personalCode: string
   cardNumber: string
   color: string
@@ -28,6 +30,8 @@ function App() {
 
   const [showModal, setShowModal] = useState(false)
   const [personalCode, setPersonalCode] = useState('')
+  const [expiryMonth, setExpiryMonth] = useState('')
+  const [expiryYear, setExpiryYear] = useState('')
   const [bank, setBank] = useState('بانک ملت')
   const [title, setTitle] = useState('')
   const [cardNumber, setCardNumber] = useState('')
@@ -43,11 +47,15 @@ function App() {
       cardNumber,
       color: '#8b5cf6',
       personalCode: personalCode,
+      expiryMonth,
+      expiryYear,
     }
 
     setAccounts([...accounts, newAccount])
     setTitle('')
     setCardNumber('')
+    setExpiryMonth('')
+    setExpiryYear('')
     setPersonalCode('')
     setShowModal(false)
   }
@@ -248,6 +256,45 @@ function App() {
   placeholder="کد ۳ یا ۴ رقمی"
   dir="ltr"
 />
+
+
+<div className="expiry-fields">
+  <div>
+    <label>ماه انقضا</label>
+    <input
+      type="text"
+      required
+      inputMode="numeric"
+      maxLength={2}
+      pattern="0[1-9]|1[0-2]"
+      value={expiryMonth}
+      onChange={(e) => {
+        setExpiryMonth(e.target.value.replace(/\D/g, '').slice(0, 2))
+      }}
+      placeholder="MM"
+      dir="ltr"
+    />
+  </div>
+
+  <div>
+    <label>سال انقضا</label>
+    <input
+      type="text"
+      required
+      inputMode="numeric"
+      maxLength={2}
+      pattern="[0-9]{2}"
+      value={expiryYear}
+      onChange={(e) => {
+        setExpiryYear(e.target.value.replace(/\D/g, '').slice(0, 2))
+      }}
+      placeholder="YY"
+      dir="ltr"
+    />
+  </div>
+</div>
+
+
 
               <button className="primary-button submit-button" type="submit">
                 ثبت حساب
