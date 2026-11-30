@@ -10,6 +10,8 @@ import {
   Search,
   X,
   Pencil,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 
 type Account = {
@@ -38,6 +40,7 @@ function App() {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState<Account | null>(null)
+  const [showCvv, setShowCvv] = useState(false)
 
   function addAccount(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -66,6 +69,7 @@ function App() {
     setSelectedAccount(account)
     setEditForm({ ...account })
     setIsEditing(false)
+    setShowCvv(false)
   }
 
   function saveAccountEdits(e: React.FormEvent<HTMLFormElement>) {
@@ -263,8 +267,9 @@ function App() {
 
 
 <label>Cvv2</label>
+<div className="cvv-input-wrapper">
 <input
-  type="password"
+  type={showCvv ? 'text' : 'password'}
   required
   minLength={3}
   maxLength={4}
@@ -277,6 +282,16 @@ function App() {
   placeholder="کد ۳ یا ۴ رقمی"
   dir="ltr"
 />
+<button
+  type="button"
+  className="cvv-toggle"
+  onClick={() => setShowCvv((visible) => !visible)}
+  aria-label={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
+  title={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
+>
+  {showCvv ? <EyeOff size={18} /> : <Eye size={18} />}
+</button>
+</div>
 
 
 <div className="expiry-fields">
@@ -385,22 +400,33 @@ function App() {
           />
 
           <label>Cvv2</label>
-          <input
-            required
-            type="password"
-            minLength={3}
-            maxLength={4}
-            inputMode="numeric"
-            pattern="[0-9]{3,4}"
-            value={editForm.personalCode}
-            onChange={(e) =>
-              setEditForm({
-                ...editForm,
-                personalCode: e.target.value.replace(/\D/g, '').slice(0, 4),
-              })
-            }
-            dir="ltr"
-          />
+          <div className="cvv-input-wrapper">
+            <input
+              required
+              type={showCvv ? 'text' : 'password'}
+              minLength={3}
+              maxLength={4}
+              inputMode="numeric"
+              pattern="[0-9]{3,4}"
+              value={editForm.personalCode}
+              onChange={(e) =>
+                setEditForm({
+                  ...editForm,
+                  personalCode: e.target.value.replace(/\D/g, '').slice(0, 4),
+                })
+              }
+              dir="ltr"
+            />
+            <button
+              type="button"
+              className="cvv-toggle"
+              onClick={() => setShowCvv((visible) => !visible)}
+              aria-label={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
+              title={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
+            >
+              {showCvv ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
 
           <div className="expiry-fields">
             <div>
@@ -473,9 +499,22 @@ function App() {
               </strong>
             </div>
 
-            <div className="detail-item">
+            <div className="detail-item cvv-detail">
               <span>Cvv2</span>
-              <strong dir="ltr">••••</strong>
+              <div className="cvv-detail-value">
+                <strong dir="ltr">
+                  {showCvv ? selectedAccount.personalCode : '••••'}
+                </strong>
+                <button
+                  type="button"
+                  className="cvv-toggle"
+                  onClick={() => setShowCvv((visible) => !visible)}
+                  aria-label={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
+                  title={showCvv ? 'پنهان کردن Cvv2' : 'نمایش Cvv2'}
+                >
+                  {showCvv ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
 
             <div className="detail-item">
@@ -498,8 +537,6 @@ function App() {
     </div>
   </div>
 )}
-
-
 
     </div>
   )

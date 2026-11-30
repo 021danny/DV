@@ -526,6 +526,42 @@ button {
   display: block;
 }
 
+.cvv-input-wrapper {
+  position: relative;
+}
+
+.cvv-input-wrapper input {
+  padding-left: 48px;
+}
+
+.cvv-toggle {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #c4b5fd;
+  background: transparent;
+}
+
+.cvv-toggle:hover {
+  background: #292938;
+}
+
+.cvv-input-wrapper .cvv-toggle {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.cvv-detail-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     width: 190px;
