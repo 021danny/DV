@@ -500,6 +500,37 @@ button {
   margin-top: 18px;
 }
 
+.account-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.account-actions .edit-button {
+  width: 100%;
+  margin-top: 0;
+}
+
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 43px;
+  border: 1px solid #7f1d1d;
+  border-radius: 11px;
+  background: #3a171d;
+  color: #fecaca;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.danger-button:hover {
+  background: #4c1d24;
+  border-color: #b91c1c;
+}
+
 .modal-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -607,6 +638,10 @@ button {
   }
 
   .account-details {
+    grid-template-columns: 1fr;
+  }
+
+  .account-actions {
     grid-template-columns: 1fr;
   }
 }

@@ -12,6 +12,7 @@ import {
   Pencil,
   Eye,
   EyeOff,
+  Trash2,
 } from 'lucide-react'
 
 type Account = {
@@ -83,6 +84,22 @@ function App() {
     )
     setSelectedAccount(editForm)
     setIsEditing(false)
+  }
+
+  function deleteAccount() {
+    if (!selectedAccount) return
+
+    if (!window.confirm(`حساب «${selectedAccount.title || selectedAccount.bank}» حذف شود؟`)) {
+      return
+    }
+
+    setAccounts((currentAccounts) =>
+      currentAccounts.filter((account) => account.id !== selectedAccount.id),
+    )
+    setSelectedAccount(null)
+    setEditForm(null)
+    setIsEditing(false)
+    setShowCvv(false)
   }
 
   return (
@@ -525,13 +542,24 @@ function App() {
             </div>
           </div>
 
-          <button
-            className="primary-button edit-button"
-            onClick={() => setIsEditing(true)}
-          >
-            <Pencil size={17} />
-            ویرایش اطلاعات
-          </button>
+          <div className="account-actions">
+            <button
+              className="primary-button edit-button"
+              onClick={() => setIsEditing(true)}
+            >
+              <Pencil size={17} />
+              ویرایش اطلاعات
+            </button>
+
+            <button
+              type="button"
+              className="danger-button"
+              onClick={deleteAccount}
+            >
+              <Trash2 size={17} />
+              حذف حساب
+            </button>
+          </div>
         </>
       )}
     </div>
