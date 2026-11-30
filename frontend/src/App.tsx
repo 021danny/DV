@@ -16,6 +16,7 @@ type Account = {
   id: number
   bank: string
   title: string
+  personalCode: string
   cardNumber: string
   color: string
 }
@@ -26,6 +27,7 @@ function App() {
   ])
 
   const [showModal, setShowModal] = useState(false)
+  const [personalCode, setPersonalCode] = useState('')
   const [bank, setBank] = useState('بانک ملت')
   const [title, setTitle] = useState('')
   const [cardNumber, setCardNumber] = useState('')
@@ -40,11 +42,13 @@ function App() {
       title,
       cardNumber,
       color: '#8b5cf6',
+      personalCode: personalCode,
     }
 
     setAccounts([...accounts, newAccount])
     setTitle('')
     setCardNumber('')
+    setPersonalCode('')
     setShowModal(false)
   }
 
@@ -228,6 +232,23 @@ function App() {
   dir="ltr"
 />
 
+
+<label>Cvv2</label>
+<input
+  type="password"
+  required
+  minLength={3}
+  maxLength={4}
+  inputMode="numeric"
+  pattern="[0-9]{3,4}"
+  value={personalCode}
+  onChange={(e) => {
+    setPersonalCode(e.target.value.replace(/\D/g, '').slice(0, 4))
+  }}
+  placeholder="کد ۳ یا ۴ رقمی"
+  dir="ltr"
+/>
+
               <button className="primary-button submit-button" type="submit">
                 ثبت حساب
               </button>
@@ -274,6 +295,11 @@ function App() {
             '$1 '
           )}
         </div>
+
+        <div className="detail-item">
+        <span>کد شخصی کارت</span>
+       <div>{selectedAccount.personalCode}</div>
+      </div>
       </div>
     </div>
   </div>
