@@ -1,0 +1,723 @@
+import { useEffect, useState } from 'react'
+import {
+  LayoutDashboard,
+  CreditCard,
+  Settings,
+  Bell,
+  Plus,
+  Wallet,
+  ArrowUpLeft,
+  Search,
+  X,
+  Pencil,
+  Trash2,
+  LogOut,
+} from 'lucide-react'
+
+type Account = {
+  id: string
+  bank: string
+  title: string
+  expiryMonth: string
+  expiryYear: string
+  cardNumber: string
+  color: string
+}
+
+type User = {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+}
+
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000'
+
+function App() {
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [showModal, setShowModal] = useState(false)
+  const [expiryMonth, setExpiryMonth] = useState('')
+  const [expiryYear, setExpiryYear] = useState('')
+  const [bank, setBank] = useState('بانک ملت')
+  const [title, setTitle] = useState('')
+  const [cardNumber, setCardNumber] = useState('')
+  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editForm, setEditForm] = useState<Account | null>(null)
+
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
+  const [authChecked, setAuthChecked] = useState(false)
+  const [authView, setAuthView] = useState<'login' | 'register'>('login')
+  const [authError, setAuthError] = useState('')
+  const [csrfToken, setCsrfToken] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+
+  function accountFromApi(account: {
+    id: string
+    bankName: string
+    title: string
+    cardLastFour: string
+    expiryMonth: string
+    expiryYear: string
+    color: string
+  }): Account {
+    return {
+      id: account.id,
+      bank: account.bankName,
+      title: account.title,
+      cardNumber: account.cardLastFour,
+      expiryMonth: account.expiryMonth,
+      expiryYear: account.expiryYear,
+      color: account.color,
+    }
+  }
+
+  async function loadAccounts() {
+    const response = await fetch(`${API_URL}/api/accounts`, { credentials: 'include' })
+    if (!response.ok) return
+    const data = await response.json()
+    setAccounts(data.accounts.map(accountFromApi))
+  }
+
+  useEffect(() => {
+    async function checkSession() {
+      try {
+        const csrfResponse = await fetch(`${API_URL}/api/auth/csrf`, { credentials: 'include' })
+        if (csrfResponse.ok) {
+          const csrfData = await csrfResponse.json()
+          setCsrfToken(csrfData.csrfToken)
+        }
+
+        const meResponse = await fetch(`${API_URL}/api/auth/me`, { credentials: 'include' })
+        if (meResponse.ok) {
+          const meData = await meResponse.json()
+          setCurrentUser(meData.user)
+
+          const accountsResponse = await fetch(`${API_URL}/api/accounts`, { credentials: 'include' })
+          if (accountsResponse.ok) {
+            const accountsData = await accountsResponse.json()
+            setAccounts(accountsData.accounts.map((account: {
+              id: string
+              bankName: string
+              title: string
+              cardLastFour: string
+              expiryMonth: string
+              expiryYear: string
+              color: string
+            }) => ({
+              id: account.id,
+              bank: account.bankName,
+              title: account.title,
+              cardNumber: account.cardLastFour,
+              expiryMonth: account.expiryMonth,
+              expiryYear: account.expiryYear,
+              color: account.color,
+            })))
+          }
+        }
+      } finally {
+        setAuthChecked(true)
+      }
+    }
+    void checkSession()
+  }, [])
+
+  async function authenticatedRequest(path: string, options: RequestInit = {}) {
+    const response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken,
+        ...options.headers,
+      },
+    })
+
+    if (response.status === 204) return null
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.message || 'درخواست ناموفق بود.')
+    return data
+  }
+
+  async function addAccount(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    try {
+      const data = await authenticatedRequest('/api/accounts', {
+        method: 'POST',
+        body: JSON.stringify({
+          bankName: bank,
+          title,
+          cardLastFour: cardNumber,
+          expiryMonth,
+          expiryYear,
+          color: '#8b5cf6',
+        }),
+      })
+      setAccounts((currentAccounts) => [accountFromApi(data.account), ...currentAccounts])
+      setTitle('')
+      setCardNumber('')
+      setExpiryMonth('')
+      setExpiryYear('')
+      setShowModal(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'ثبت حساب ناموفق بود.')
+    }
+  }
+
+  function openAccountDetails(account: Account) {
+    setSelectedAccount(account)
+    setEditForm({ ...account })
+    setIsEditing(false)
+  }
+
+  async function saveAccountEdits(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!editForm) return
+
+    try {
+      const data = await authenticatedRequest(`/api/accounts/${editForm.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          bankName: editForm.bank,
+          title: editForm.title,
+          cardLastFour: editForm.cardNumber,
+          expiryMonth: editForm.expiryMonth,
+          expiryYear: editForm.expiryYear,
+          color: editForm.color,
+        }),
+      })
+      const updated = accountFromApi(data.account)
+      setAccounts((currentAccounts) =>
+        currentAccounts.map((account) => account.id === updated.id ? updated : account),
+      )
+      setSelectedAccount(updated)
+      setIsEditing(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'ویرایش حساب ناموفق بود.')
+    }
+  }
+
+  async function deleteAccount() {
+    if (!selectedAccount) return
+
+    if (!window.confirm(`حساب «${selectedAccount.title || selectedAccount.bank}» حذف شود؟`)) return
+
+    try {
+      await authenticatedRequest(`/api/accounts/${selectedAccount.id}`, { method: 'DELETE' })
+      setAccounts((currentAccounts) =>
+        currentAccounts.filter((account) => account.id !== selectedAccount.id),
+      )
+      setSelectedAccount(null)
+      setEditForm(null)
+      setIsEditing(false)
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'حذف حساب ناموفق بود.')
+    }
+  }
+
+  async function submitAuth(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setAuthError('')
+
+    try {
+      const isRegister = authView === 'register'
+      const body = isRegister
+        ? { firstName, lastName, email, password, confirmPassword }
+        : { email, password }
+
+      const data = await authenticatedRequest(
+        isRegister ? '/api/auth/register' : '/api/auth/login',
+        { method: 'POST', body: JSON.stringify(body) },
+      )
+
+      setCurrentUser(data.user)
+      setPassword('')
+      setConfirmPassword('')
+      await loadAccounts()
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'ورود ناموفق بود.')
+    }
+  }
+
+  async function logout() {
+    try {
+      await authenticatedRequest('/api/auth/logout', { method: 'POST' })
+      setCurrentUser(null)
+      setAccounts([])
+      setAuthView('login')
+      setEmail('')
+      setPassword('')
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'خروج ناموفق بود.')
+    }
+  }
+
+  if (!authChecked) {
+    return <div className="auth-shell" dir="rtl"><div className="auth-card">در حال بررسی نشست...</div></div>
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="auth-shell" dir="rtl">
+        <div className="auth-card">
+          <div className="brand auth-brand">
+            <div className="brand-icon"><Wallet size={24} /></div>
+            <span>Vault</span>
+          </div>
+          <h2>{authView === 'login' ? 'ورود به Vault' : 'ایجاد حساب کاربری'}</h2>
+          <p className="auth-subtitle">
+            {authView === 'login' ? 'برای مدیریت حساب‌های خود وارد شوید.' : 'اطلاعات کاربری خود را وارد کنید.'}
+          </p>
+
+          <form className="auth-form" onSubmit={submitAuth}>
+            {authView === 'register' && (
+              <div className="auth-grid">
+                <div>
+                  <label>نام</label>
+                  <input required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                </div>
+                <div>
+                  <label>نام خانوادگی</label>
+                  <input required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                </div>
+              </div>
+            )}
+
+            <label>ایمیل</label>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
+
+            <label>رمز عبور</label>
+            <input type="password" required minLength={authView === 'register' ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" />
+
+            {authView === 'register' && (
+              <>
+                <label>تکرار رمز عبور</label>
+                <input type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} dir="ltr" />
+              </>
+            )}
+
+            {authError && <div className="auth-error">{authError}</div>}
+
+            <button className="primary-button auth-submit" type="submit">
+              {authView === 'login' ? 'ورود' : 'ثبت‌نام'}
+            </button>
+          </form>
+
+          <button
+            type="button"
+            className="auth-switch"
+            onClick={() => {
+              setAuthError('')
+              setAuthView(authView === 'login' ? 'register' : 'login')
+            }}
+          >
+            {authView === 'login' ? 'حساب ندارید؟ ثبت‌نام کنید' : 'قبلاً حساب دارید؟ وارد شوید'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="app" dir="rtl">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-icon"><Wallet size={24} /></div>
+          <span>Vault</span>
+        </div>
+
+        <div className="menu-label">منوی اصلی</div>
+
+        <nav>
+          <a className="nav-item active">
+            <LayoutDashboard size={20} />
+            <span>داشبورد</span>
+          </a>
+          <a className="nav-item">
+            <CreditCard size={20} />
+            <span>حساب‌های بانکی</span>
+          </a>
+          <a className="nav-item">
+            <Settings size={20} />
+            <span>تنظیمات</span>
+          </a>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="profile">
+            <div className="avatar">{currentUser.firstName.charAt(0).toUpperCase()}</div>
+            <div>
+              <strong>{currentUser.firstName} {currentUser.lastName}</strong>
+              <small>{currentUser.email}</small>
+            </div>
+          </div>
+          <button type="button" className="logout-button" onClick={logout}>
+            <LogOut size={17} />
+            خروج از حساب
+          </button>
+        </div>
+      </aside>
+
+      <main className="main">
+        <header className="topbar">
+          <div>
+            <span className="welcome">خوش آمدید 👋</span>
+            <h2>داشبورد</h2>
+          </div>
+
+          <div className="top-actions">
+            <button className="icon-button"><Search size={19} /></button>
+            <button className="icon-button"><Bell size={19} /></button>
+            <div className="avatar">{currentUser.firstName.charAt(0).toUpperCase()}</div>
+          </div>
+        </header>
+
+        <section className="hero">
+          <div>
+            <span className="hero-label">مدیریت هوشمند اطلاعات بانکی</span>
+            <h1>همه حساب‌هایت، یک‌جا!</h1>
+            <p>اطلاعات حساب‌های بانکی خود را ساده و امن مدیریت کن.</p>
+            <button className="primary-button" onClick={() => setShowModal(true)}>
+              <Plus size={19} />
+              افزودن حساب جدید
+            </button>
+          </div>
+          <div className="hero-icon"><Wallet size={100} /></div>
+        </section>
+
+        <section className="stats">
+          <div className="stat-card">
+            <div className="stat-icon purple"><Wallet size={22} /></div>
+            <span>تعداد حساب‌ها</span>
+            <strong>{accounts.length}</strong>
+            <small>حساب بانکی ثبت‌شده</small>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon blue"><CreditCard size={22} /></div>
+            <span>کارت‌های بانکی</span>
+            <strong>{accounts.length}</strong>
+            <small>کارت ثبت‌شده</small>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon green"><ArrowUpLeft size={22} /></div>
+            <span>وضعیت حساب</span>
+            <strong className="status-text">فعال</strong>
+            <small>مدیریت اطلاعات شخصی</small>
+          </div>
+        </section>
+
+        <section className="accounts-section">
+          <div className="section-heading">
+            <div>
+              <h3>حساب‌های بانکی من</h3>
+              <p>لیست حساب‌های ثبت‌شده شما</p>
+            </div>
+            <button className="outline-button" onClick={() => setShowModal(true)}>
+              <Plus size={17} />
+              حساب جدید
+            </button>
+          </div>
+
+          <div className="accounts-grid">
+            {accounts.map((account) => (
+              <div className="bank-card" key={account.id}>
+  <div className="bank-card-top">
+    <div className="bank-logo" style={{ background: account.color }}>
+      <Wallet size={23} />
+    </div>
+    <span className="card-status">فعال</span>
+  </div>
+
+  <h4>{account.bank}</h4>
+  <p>{account.title}</p>
+
+  <div className="card-number">
+    <span>•••• •••• ••••</span>
+    <strong>{account.cardNumber.slice(-4)}</strong>
+  </div>
+
+  <button
+    className="outline-button"
+    onClick={() => openAccountDetails(account)}
+  >
+    مشاهده اطلاعات
+  </button>
+</div>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      {showModal && (
+        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>افزودن حساب بانکی</h3>
+                <p>اطلاعات حساب جدید را وارد کن.</p>
+              </div>
+              <button className="icon-button" onClick={() => setShowModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={addAccount}>
+              <label>نام بانک</label>
+              <input type="text"
+              required
+              
+              onChange={(e) => setBank(e.target.value)}
+              placeholder="مثلاً بانک ملت" />
+              {/* <select value={bank} onChange={(e) => setBank(e.target.value)}>
+                <option>بانک ملت</option>
+                <option>بانک سامان</option>
+                <option>بانک ملی</option>
+                <option>بانک تجارت</option>
+                <option>بانک صادرات</option>
+                <option>بانک کشاورزی</option>
+              </select> */}
+
+              <label>عنوان حساب</label>
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="مثلاً حساب پس‌انداز"
+              />
+
+             <label>شماره کارت (فقط ۴ رقم پایانی)</label>
+<input
+  type="text"
+  required
+  maxLength={4}
+  inputMode="numeric"
+  pattern="[0-9]{4}"
+  value={cardNumber}
+  onChange={(e) => {
+    setCardNumber(e.target.value.replace(/\D/g, '').slice(0, 4))
+  }}
+  placeholder="6487"
+  dir="ltr"
+/>
+
+
+<div className="expiry-fields">
+  <div>
+    <label>ماه انقضا</label>
+    <input
+      type="text"
+      required
+      inputMode="numeric"
+      maxLength={2}
+      pattern="0[1-9]|1[0-2]"
+      value={expiryMonth}
+      onChange={(e) => {
+        setExpiryMonth(e.target.value.replace(/\D/g, '').slice(0, 2))
+      }}
+      placeholder="MM"
+      dir="ltr"
+    />
+  </div>
+
+  <div>
+    <label>سال انقضا</label>
+    <input
+      type="text"
+      required
+      inputMode="numeric"
+      maxLength={2}
+      pattern="[0-9]{2}"
+      value={expiryYear}
+      onChange={(e) => {
+        setExpiryYear(e.target.value.replace(/\D/g, '').slice(0, 2))
+      }}
+      placeholder="YY"
+      dir="ltr"
+    />
+  </div>
+</div>
+
+
+
+              <button className="primary-button submit-button" type="submit">
+                ثبت حساب
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+
+{selectedAccount && editForm && (
+  <div
+    className="modal-overlay"
+    onClick={() => setSelectedAccount(null)}
+  >
+    <div
+      className="modal account-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="modal-header">
+        <div>
+          <h3>{isEditing ? 'ویرایش حساب بانکی' : 'جزئیات حساب بانکی'}</h3>
+          <p>{isEditing ? 'اطلاعات حساب را تغییر دهید.' : 'اطلاعات حساب انتخاب‌شده'}</p>
+        </div>
+
+        <button
+          className="icon-button"
+          onClick={() => setSelectedAccount(null)}
+          aria-label="بستن"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      {isEditing ? (
+        <form className="edit-account-form" onSubmit={saveAccountEdits}>
+          <label>نام بانک</label>
+          <input
+            required
+            value={editForm.bank}
+            onChange={(e) => setEditForm({ ...editForm, bank: e.target.value })}
+            placeholder="مثلاً بانک ملت"
+          />
+
+          <label>عنوان حساب</label>
+          <input
+            required
+            value={editForm.title}
+            onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+            placeholder="مثلاً حساب پس‌انداز"
+          />
+
+          <label>۴ رقم پایانی کارت (فقط تست)</label>
+          <input
+            required
+            maxLength={4}
+            inputMode="numeric"
+            pattern="[0-9]{4}"
+            dir="ltr"
+            value={editForm.cardNumber}
+            onChange={(e) =>
+              setEditForm({
+                ...editForm,
+                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 4),
+              })
+            }
+            placeholder="6487"
+          />
+
+          <div className="expiry-fields">
+            <div>
+              <label>ماه انقضا</label>
+              <input
+                required
+                maxLength={2}
+                inputMode="numeric"
+                pattern="0[1-9]|1[0-2]"
+                value={editForm.expiryMonth}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    expiryMonth: e.target.value.replace(/\D/g, '').slice(0, 2),
+                  })
+                }
+                dir="ltr"
+              />
+            </div>
+            <div>
+              <label>سال انقضا</label>
+              <input
+                required
+                maxLength={2}
+                inputMode="numeric"
+                pattern="[0-9]{2}"
+                value={editForm.expiryYear}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    expiryYear: e.target.value.replace(/\D/g, '').slice(0, 2),
+                  })
+                }
+                dir="ltr"
+              />
+            </div>
+          </div>
+
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="outline-button"
+              onClick={() => {
+                setEditForm({ ...selectedAccount })
+                setIsEditing(false)
+              }}
+            >
+              انصراف
+            </button>
+            <button className="primary-button" type="submit">ذخیره تغییرات</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="account-details">
+            <div className="detail-item">
+              <span>نام بانک</span>
+              <strong>{selectedAccount.bank}</strong>
+            </div>
+
+            <div className="detail-item">
+              <span>عنوان حساب</span>
+              <strong>{selectedAccount.title}</strong>
+            </div>
+
+            <div className="detail-item">
+              <span>شماره کارت</span>
+              <strong dir="ltr">
+                {selectedAccount.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}
+              </strong>
+            </div>
+
+            <div className="detail-item">
+              <span>انقضا</span>
+              <strong dir="ltr">
+                {selectedAccount.expiryMonth}/{selectedAccount.expiryYear}
+              </strong>
+            </div>
+          </div>
+
+          <div className="account-actions">
+            <button
+              className="primary-button edit-button"
+              onClick={() => setIsEditing(true)}
+            >
+              <Pencil size={17} />
+              ویرایش اطلاعات
+            </button>
+
+            <button
+              type="button"
+              className="danger-button"
+              onClick={deleteAccount}
+            >
+              <Trash2 size={17} />
+              حذف حساب
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+)}
+
+    </div>
+  )
+}
+
+export default App
