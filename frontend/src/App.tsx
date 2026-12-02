@@ -12,6 +12,8 @@ import {
   Pencil,
   Trash2,
   LogOut,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 
 type Account = {
@@ -55,6 +57,8 @@ function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   function accountFromApi(account: {
     id: string
@@ -291,12 +295,46 @@ function App() {
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
 
             <label>رمز عبور</label>
-            <input type="password" required minLength={authView === 'register' ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" />
+            <div className="password-field">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                dir="ltr"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'}
+                title={showPassword ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
 
             {authView === 'register' && (
               <>
                 <label>تکرار رمز عبور</label>
-                <input type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} dir="ltr" />
+                <div className="password-field">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    dir="ltr"
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle"
+                    onClick={() => setShowConfirmPassword((visible) => !visible)}
+                    aria-label={showConfirmPassword ? 'مخفی کردن تکرار رمز عبور' : 'نمایش تکرار رمز عبور'}
+                    title={showConfirmPassword ? 'مخفی کردن تکرار رمز عبور' : 'نمایش تکرار رمز عبور'}
+                  >
+                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </>
             )}
 
