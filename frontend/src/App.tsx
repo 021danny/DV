@@ -51,6 +51,7 @@ function App() {
   const [authChecked, setAuthChecked] = useState(false)
   const [authView, setAuthView] = useState<'login' | 'register'>('login')
   const [authError, setAuthError] = useState('')
+  const [isAuthSubmitting, setIsAuthSubmitting] = useState(false)
   const [csrfToken, setCsrfToken] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -130,13 +131,23 @@ function App() {
     void checkSession()
   }, [])
 
-  async function authenticatedRequest(path: string, options: RequestInit = {}) {
+  async function refreshCsrfToken() {
+    const response = await fetch(`${API_URL}/api/auth/csrf`, { credentials: 'include' })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok || typeof data.csrfToken !== 'string') {
+      throw new Error(data.message || 'دریافت توکن امنیتی ناموفق بود.')
+    }
+    setCsrfToken(data.csrfToken)
+    return data.csrfToken as string
+  }
+
+  async function authenticatedRequest(path: string, options: RequestInit = {}, token = csrfToken) {
     const response = await fetch(`${API_URL}${path}`, {
       ...options,
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken,
+        'X-CSRF-Token': token,
         ...options.headers,
       },
     })
@@ -225,7 +236,10 @@ function App() {
 
   async function submitAuth(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (isAuthSubmitting) return
+
     setAuthError('')
+    setIsAuthSubmitting(true)
 
     try {
       const isRegister = authView === 'register'
@@ -233,40 +247,46 @@ function App() {
         ? { firstName, lastName, email, password, confirmPassword }
         : { email, password }
 
+      const freshCsrfToken = await refreshCsrfToken()
       const data = await authenticatedRequest(
         isRegister ? '/api/auth/register' : '/api/auth/login',
         { method: 'POST', body: JSON.stringify(body) },
+        freshCsrfToken,
       )
 
+      if (typeof data.csrfToken === 'string') {
+        setCsrfToken(data.csrfToken)
+      }
       setCurrentUser(data.user)
       setPassword('')
       setConfirmPassword('')
       await loadAccounts()
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'ورود ناموفق بود.')
+      await refreshCsrfToken().catch(() => {})
+    } finally {
+      setIsAuthSubmitting(false)
     }
   }
 
   async function logout() {
+    if (isAuthSubmitting) return
+    setIsAuthSubmitting(true)
+
     try {
       await authenticatedRequest('/api/auth/logout', { method: 'POST' })
       setCurrentUser(null)
       setAccounts([])
+      setSelectedAccount(null)
+      setEditForm(null)
       setAuthView('login')
       setEmail('')
       setPassword('')
-      const csrfResponse = await fetch(`${API_URL}/api/auth/csrf`, {
-  credentials: 'include',
-})
-
-if (!csrfResponse.ok) {
-  throw new Error('دریافت توکن امنیتی جدید ناموفق بود.')
-}
-
-const csrfData = await csrfResponse.json()
-setCsrfToken(csrfData.csrfToken)
+      await refreshCsrfToken()
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'خروج ناموفق بود.')
+    } finally {
+      setIsAuthSubmitting(false)
     }
   }
 
@@ -350,8 +370,8 @@ setCsrfToken(csrfData.csrfToken)
 
             {authError && <div className="auth-error">{authError}</div>}
 
-            <button className="primary-button auth-submit" type="submit">
-              {authView === 'login' ? 'ورود' : 'ثبت‌نام'}
+            <button className="primary-button auth-submit" type="submit" disabled={isAuthSubmitting}>
+              {isAuthSubmitting ? 'در حال پردازش...' : (authView === 'login' ? 'ورود' : 'ثبت‌نام')}
             </button>
           </form>
 
@@ -403,7 +423,7 @@ setCsrfToken(csrfData.csrfToken)
               <small>{currentUser.email}</small>
             </div>
           </div>
-          <button type="button" className="logout-button" onClick={logout}>
+          <button type="button" className="logout-button" onClick={logout} disabled={isAuthSubmitting}>
             <LogOut size={17} />
             خروج از حساب
           </button>

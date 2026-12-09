@@ -33,10 +33,13 @@ export async function register(req: Request, res: Response) {
   })
 
   req.session.regenerate((error) => {
-    if (error) throw error
+    if (error) return res.status(500).json({ message: 'خطای ایجاد نشست.' })
     req.session.userId = user.id
     req.session.csrfToken = randomBytes(32).toString('hex')
-    req.session.save(() => res.status(201).json({ user }))
+    req.session.save((saveError) => {
+      if (saveError) return res.status(500).json({ message: 'خطای ذخیره نشست.' })
+      res.status(201).json({ user, csrfToken: req.session.csrfToken })
+    })
   })
 }
 
@@ -48,19 +51,28 @@ export async function login(req: Request, res: Response) {
   }
 
   req.session.regenerate((error) => {
-    if (error) throw error
+    if (error) return res.status(500).json({ message: 'خطای ایجاد نشست.' })
     req.session.userId = user.id
     req.session.csrfToken = randomBytes(32).toString('hex')
-    req.session.save(() => res.json({
-      user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email },
-    }))
+    req.session.save((saveError) => {
+      if (saveError) return res.status(500).json({ message: 'خطای ذخیره نشست.' })
+      res.json({
+        user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email },
+        csrfToken: req.session.csrfToken,
+      })
+    })
   })
 }
 
 export function logout(req: Request, res: Response) {
   req.session.destroy((error) => {
-    if (error) throw error
-    res.clearCookie('vault.sid', { httpOnly: true, secure: process.env.COOKIE_SECURE === 'true', sameSite: 'lax', path: '/' })
+    if (error) return res.status(500).json({ message: 'خطای پایان نشست.' })
+    res.clearCookie('vault.sid', {
+      httpOnly: true,
+      secure: process.env.COOKIE_SECURE === 'true',
+      sameSite: (process.env.COOKIE_SAME_SITE ?? 'lax') as 'lax' | 'strict' | 'none',
+      path: '/',
+    })
     res.status(204).send()
   })
 }
