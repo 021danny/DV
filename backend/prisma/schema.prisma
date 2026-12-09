@@ -23,7 +23,7 @@ model BankAccount {
   userId       String
   bankName     String
   title        String
-  cardLastFour String   @db.VarChar(4)
+  cardNumber   String   @db.VarChar(16)
   expiryMonth  String   @db.VarChar(2)
   expiryYear   String   @db.VarChar(2)
   color        String   @default("#8b5cf6")

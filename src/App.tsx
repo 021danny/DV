@@ -60,7 +60,7 @@ function App() {
     id: string
     bankName: string
     title: string
-    cardLastFour: string
+    cardNumber: string
     expiryMonth: string
     expiryYear: string
     color: string
@@ -69,7 +69,7 @@ function App() {
       id: account.id,
       bank: account.bankName,
       title: account.title,
-      cardNumber: account.cardLastFour,
+      cardNumber: account.cardNumber,
       expiryMonth: account.expiryMonth,
       expiryYear: account.expiryYear,
       color: account.color,
@@ -104,7 +104,6 @@ function App() {
               id: string
               bankName: string
               title: string
-              cardLastFour: string
               expiryMonth: string
               expiryYear: string
               color: string
@@ -152,6 +151,7 @@ function App() {
           bankName: bank,
           title,
           cardLastFour: cardNumber,
+          // send full card number to API
           expiryMonth,
           expiryYear,
           color: '#8b5cf6',
@@ -438,8 +438,7 @@ function App() {
   <p>{account.title}</p>
 
   <div className="card-number">
-    <span>•••• •••• ••••</span>
-    <strong>{account.cardNumber.slice(-4)}</strong>
+    <strong>{account.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}</strong>
   </div>
 
   <button
@@ -491,18 +490,18 @@ function App() {
                 placeholder="مثلاً حساب پس‌انداز"
               />
 
-             <label>شماره کارت (فقط ۴ رقم پایانی)</label>
+             <label>شماره کارت (۱۶ رقم)</label>
 <input
   type="text"
   required
-  maxLength={4}
+  maxLength={16}
   inputMode="numeric"
-  pattern="[0-9]{4}"
+  pattern="[0-9]{16}"
   value={cardNumber}
   onChange={(e) => {
-    setCardNumber(e.target.value.replace(/\D/g, '').slice(0, 4))
+    setCardNumber(e.target.value.replace(/\D/g, '').slice(0, 16))
   }}
-  placeholder="6487"
+  placeholder="6219861000000001"
   dir="ltr"
 />
 
@@ -596,21 +595,21 @@ function App() {
             placeholder="مثلاً حساب پس‌انداز"
           />
 
-          <label>۴ رقم پایانی کارت (فقط تست)</label>
+          <label>شماره کارت (۱۶ رقم)</label>
           <input
             required
-            maxLength={4}
+            maxLength={16}
             inputMode="numeric"
-            pattern="[0-9]{4}"
+            pattern="[0-9]{16}"
             dir="ltr"
             value={editForm.cardNumber}
             onChange={(e) =>
               setEditForm({
                 ...editForm,
-                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 4),
+                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 16),
               })
             }
-            placeholder="6487"
+            placeholder="6219861000000001"
           />
 
           <div className="expiry-fields">

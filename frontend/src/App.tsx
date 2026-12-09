@@ -64,7 +64,7 @@ function App() {
     id: string
     bankName: string
     title: string
-    cardLastFour: string
+    cardNumber: string
     expiryMonth: string
     expiryYear: string
     color: string
@@ -73,7 +73,7 @@ function App() {
       id: account.id,
       bank: account.bankName,
       title: account.title,
-      cardNumber: account.cardLastFour,
+      cardNumber: account.cardNumber,
       expiryMonth: account.expiryMonth,
       expiryYear: account.expiryYear,
       color: account.color,
@@ -108,7 +108,7 @@ function App() {
               id: string
               bankName: string
               title: string
-              cardLastFour: string
+              cardNumber: string
               expiryMonth: string
               expiryYear: string
               color: string
@@ -116,7 +116,7 @@ function App() {
               id: account.id,
               bank: account.bankName,
               title: account.title,
-              cardNumber: account.cardLastFour,
+              cardNumber: account.cardNumber,
               expiryMonth: account.expiryMonth,
               expiryYear: account.expiryYear,
               color: account.color,
@@ -155,7 +155,7 @@ function App() {
         body: JSON.stringify({
           bankName: bank,
           title,
-          cardLastFour: cardNumber,
+          cardNumber,
           expiryMonth,
           expiryYear,
           color: '#8b5cf6',
@@ -188,7 +188,7 @@ function App() {
         body: JSON.stringify({
           bankName: editForm.bank,
           title: editForm.title,
-          cardLastFour: editForm.cardNumber,
+          cardNumber: editForm.cardNumber,
           expiryMonth: editForm.expiryMonth,
           expiryYear: editForm.expiryYear,
           color: editForm.color,
@@ -255,6 +255,16 @@ function App() {
       setAuthView('login')
       setEmail('')
       setPassword('')
+      const csrfResponse = await fetch(`${API_URL}/api/auth/csrf`, {
+  credentials: 'include',
+})
+
+if (!csrfResponse.ok) {
+  throw new Error('دریافت توکن امنیتی جدید ناموفق بود.')
+}
+
+const csrfData = await csrfResponse.json()
+setCsrfToken(csrfData.csrfToken)
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'خروج ناموفق بود.')
     }
@@ -476,8 +486,7 @@ function App() {
   <p>{account.title}</p>
 
   <div className="card-number">
-    <span>•••• •••• ••••</span>
-    <strong>{account.cardNumber.slice(-4)}</strong>
+    <strong>{account.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}</strong>
   </div>
 
   <button
@@ -529,18 +538,18 @@ function App() {
                 placeholder="مثلاً حساب پس‌انداز"
               />
 
-             <label>شماره کارت (فقط ۴ رقم پایانی)</label>
+             <label>شماره کارت (۱۶ رقم)</label>
 <input
   type="text"
   required
-  maxLength={4}
+  maxLength={16}
   inputMode="numeric"
-  pattern="[0-9]{4}"
+  pattern="[0-9]{16}"
   value={cardNumber}
   onChange={(e) => {
-    setCardNumber(e.target.value.replace(/\D/g, '').slice(0, 4))
+    setCardNumber(e.target.value.replace(/\D/g, '').slice(0, 16))
   }}
-  placeholder="6487"
+  placeholder="6219861000000001"
   dir="ltr"
 />
 
@@ -634,21 +643,21 @@ function App() {
             placeholder="مثلاً حساب پس‌انداز"
           />
 
-          <label>۴ رقم پایانی کارت (فقط تست)</label>
+          <label>شماره کارت (۱۶ رقم)</label>
           <input
             required
-            maxLength={4}
+            maxLength={16}
             inputMode="numeric"
-            pattern="[0-9]{4}"
+            pattern="[0-9]{16}"
             dir="ltr"
             value={editForm.cardNumber}
             onChange={(e) =>
               setEditForm({
                 ...editForm,
-                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 4),
+                cardNumber: e.target.value.replace(/\D/g, '').slice(0, 16),
               })
             }
-            placeholder="6487"
+            placeholder="6219861000000001"
           />
 
           <div className="expiry-fields">

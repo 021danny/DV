@@ -6,7 +6,7 @@ import { httpError } from '../middleware/errorHandler.js'
 const accountSchema = z.object({
   bankName: z.string().trim().min(2).max(100),
   title: z.string().trim().min(2).max(100),
-  cardLastFour: z.string().regex(/^\d{4}$/),
+  cardNumber: z.string().regex(/^\d{16}$/),
   expiryMonth: z.string().regex(/^(0[1-9]|1[0-2])$/),
   expiryYear: z.string().regex(/^\d{2}$/),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional().default('#8b5cf6'),
