@@ -60,6 +60,7 @@ function App() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   function accountFromApi(account: {
     id: string
@@ -277,6 +278,7 @@ function App() {
       await authenticatedRequest('/api/auth/logout', { method: 'POST' })
       setCurrentUser(null)
       setAccounts([])
+      setSearchQuery('')
       setSelectedAccount(null)
       setEditForm(null)
       setAuthView('login')
@@ -390,6 +392,16 @@ function App() {
     )
   }
 
+  const normalizedSearchQuery = searchQuery.trim().toLocaleLowerCase()
+  const filteredAccounts = normalizedSearchQuery
+    ? accounts.filter((account) => {
+        const lastFourDigits = account.cardNumber.slice(-4)
+        return account.bank.toLocaleLowerCase().includes(normalizedSearchQuery)
+          || account.title.toLocaleLowerCase().includes(normalizedSearchQuery)
+          || lastFourDigits.includes(normalizedSearchQuery)
+      })
+    : accounts
+
   return (
     <div className="app" dir="rtl">
       <aside className="sidebar">
@@ -492,31 +504,61 @@ function App() {
             </button>
           </div>
 
+          <div className="account-search">
+            <Search className="search-icon" size={19} aria-hidden="true" />
+            <input
+              id="account-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="جست‌وجو بر اساس بانک، عنوان حساب یا چهار رقم آخر کارت"
+              aria-label="جست‌وجو در حساب‌های بانکی"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="clear-search"
+                onClick={() => setSearchQuery('')}
+                aria-label="پاک کردن عبارت جست‌وجو"
+                title="پاک کردن جست‌وجو"
+              >
+                <X size={17} />
+              </button>
+            )}
+          </div>
+
           <div className="accounts-grid">
-            {accounts.map((account) => (
-              <div className="bank-card" key={account.id}>
-  <div className="bank-card-top">
-    <div className="bank-logo" style={{ background: account.color }}>
-      <Wallet size={23} />
-    </div>
-    <span className="card-status">فعال</span>
-  </div>
+            {filteredAccounts.length > 0 ? (
+              filteredAccounts.map((account) => (
+                <div className="bank-card" key={account.id}>
+                  <div className="bank-card-top">
+                    <div className="bank-logo" style={{ background: account.color }}>
+                      <Wallet size={23} />
+                    </div>
+                    <span className="card-status">فعال</span>
+                  </div>
 
-  <h4>{account.bank}</h4>
-  <p>{account.title}</p>
+                  <h4>{account.bank}</h4>
+                  <p>{account.title}</p>
 
-  <div className="card-number">
-    <strong>{account.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}</strong>
-  </div>
+                  <div className="card-number">
+                    <strong>{account.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}</strong>
+                  </div>
 
-  <button
-    className="outline-button"
-    onClick={() => openAccountDetails(account)}
-  >
-    مشاهده اطلاعات
-  </button>
-</div>
-            ))}
+                  <button
+                    className="outline-button"
+                    onClick={() => openAccountDetails(account)}
+                  >
+                    مشاهده اطلاعات
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="no-results">
+                <Search size={28} aria-hidden="true" />
+                <p>هیچ حسابی پیدا نشد</p>
+              </div>
+            )}
           </div>
         </section>
       </main>

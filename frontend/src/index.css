@@ -742,6 +742,90 @@ button {
   font-size: 12px;
 }
 
+/* Search Field */
+
+.account-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 520px;
+  margin-bottom: 18px;
+}
+
+.account-search input {
+  width: 100%;
+  height: 46px;
+  padding: 0 46px 0 46px;
+  border: 1px solid #39284f;
+  border-radius: 12px;
+  background: #14141f;
+  color: #f4f4f5;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.account-search input::placeholder {
+  color: #777782;
+}
+
+.account-search input:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14);
+  background: #171722;
+}
+
+.account-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-icon {
+  position: absolute;
+  right: 15px;
+  z-index: 1;
+  color: #a78bfa;
+  pointer-events: none;
+}
+
+.clear-search {
+  position: absolute;
+  left: 9px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #292938;
+  color: #d4d4d8;
+}
+
+.clear-search:hover {
+  background: #39384b;
+  color: #ffffff;
+}
+
+.no-results {
+  grid-column: 1 / -1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px dashed #3c3154;
+  border-radius: 18px;
+  background: rgba(27, 25, 48, 0.55);
+  color: #a78bfa;
+  text-align: center;
+}
+
+.no-results p {
+  margin: 0;
+  color: #d4d4d8;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     width: 190px;
@@ -796,5 +880,14 @@ button {
 
   .auth-grid {
     grid-template-columns: 1fr;
+  }
+
+  .account-search {
+    max-width: none;
+  }
+
+  .account-search input {
+    height: 44px;
+    font-size: 12px;
   }
 }
