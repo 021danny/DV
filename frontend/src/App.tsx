@@ -15,6 +15,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
+import FinancialModule from './FinancialModule'
 
 type Account = {
   id: string
@@ -61,6 +62,8 @@ function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [activeView, setActiveView] = useState<'dashboard' | 'financial'>('dashboard')
+  const [financialTab, setFinancialTab] = useState<'overview' | 'checks' | 'loans' | 'records' | 'calendar'>('overview')
 
   function accountFromApi(account: {
     id: string
@@ -279,6 +282,8 @@ function App() {
       setCurrentUser(null)
       setAccounts([])
       setSearchQuery('')
+      setActiveView('dashboard')
+      setFinancialTab('overview')
       setSelectedAccount(null)
       setEditForm(null)
       setAuthView('login')
@@ -413,14 +418,39 @@ function App() {
         <div className="menu-label">منوی اصلی</div>
 
         <nav>
-          <a className="nav-item active">
+          <a
+            className={`nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setActiveView('dashboard')}
+          >
             <LayoutDashboard size={20} />
             <span>داشبورد</span>
           </a>
-          <a className="nav-item">
+          <a
+            className={`nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setActiveView('dashboard')}
+          >
             <CreditCard size={20} />
             <span>حساب‌های بانکی</span>
           </a>
+          <div className="financial-sidebar-group">
+            <a
+              className={`nav-item ${activeView === 'financial' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveView('financial')
+                setFinancialTab('overview')
+              }}
+            >
+              <Wallet size={20} />
+              <span>مدیریت مالی</span>
+            </a>
+            {activeView === 'financial' && (
+              <div className="financial-submenu">
+                <button type="button" className={financialTab === 'checks' ? 'active' : ''} onClick={() => setFinancialTab('checks')}>چک‌ها</button>
+                <button type="button" className={financialTab === 'loans' ? 'active' : ''} onClick={() => setFinancialTab('loans')}>اقساط</button>
+                <button type="button" className={financialTab === 'records' ? 'active' : ''} onClick={() => setFinancialTab('records')}>بدهی‌ها و طلب‌ها</button>
+              </div>
+            )}
+          </div>
           <a className="nav-item">
             <Settings size={20} />
             <span>تنظیمات</span>
@@ -446,7 +476,7 @@ function App() {
         <header className="topbar">
           <div>
             <span className="welcome">خوش آمدید 👋</span>
-            <h2>داشبورد</h2>
+            <h2>{activeView === 'financial' ? 'مدیریت مالی' : 'داشبورد'}</h2>
           </div>
 
           <div className="top-actions">
@@ -456,111 +486,122 @@ function App() {
           </div>
         </header>
 
-        <section className="hero">
-          <div>
-            <span className="hero-label">مدیریت هوشمند اطلاعات بانکی</span>
-            <h1>همه حساب‌هایت، یک‌جا!</h1>
-            <p>اطلاعات حساب‌های بانکی خود را ساده و امن مدیریت کن.</p>
-            <button className="primary-button" onClick={() => setShowModal(true)}>
-              <Plus size={19} />
-              افزودن حساب جدید
-            </button>
-          </div>
-          <div className="hero-icon"><Wallet size={100} /></div>
-        </section>
-
-        <section className="stats">
-          <div className="stat-card">
-            <div className="stat-icon purple"><Wallet size={22} /></div>
-            <span>تعداد حساب‌ها</span>
-            <strong>{accounts.length}</strong>
-            <small>حساب بانکی ثبت‌شده</small>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon blue"><CreditCard size={22} /></div>
-            <span>کارت‌های بانکی</span>
-            <strong>{accounts.length}</strong>
-            <small>کارت ثبت‌شده</small>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon green"><ArrowUpLeft size={22} /></div>
-            <span>وضعیت حساب</span>
-            <strong className="status-text">فعال</strong>
-            <small>مدیریت اطلاعات شخصی</small>
-          </div>
-        </section>
-
-        <section className="accounts-section">
-          <div className="section-heading">
-            <div>
-              <h3>حساب‌های بانکی من</h3>
-              <p>لیست حساب‌های ثبت‌شده شما</p>
-            </div>
-            <button className="outline-button" onClick={() => setShowModal(true)}>
-              <Plus size={17} />
-              حساب جدید
-            </button>
-          </div>
-
-          <div className="account-search">
-            <Search className="search-icon" size={19} aria-hidden="true" />
-            <input
-              id="account-search"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="جست‌وجو بر اساس بانک، عنوان حساب یا چهار رقم آخر کارت"
-              aria-label="جست‌وجو در حساب‌های بانکی"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="clear-search"
-                onClick={() => setSearchQuery('')}
-                aria-label="پاک کردن عبارت جست‌وجو"
-                title="پاک کردن جست‌وجو"
-              >
-                <X size={17} />
-              </button>
-            )}
-          </div>
-
-          <div className="accounts-grid">
-            {filteredAccounts.length > 0 ? (
-              filteredAccounts.map((account) => (
-                <div className="bank-card" key={account.id}>
-                  <div className="bank-card-top">
-                    <div className="bank-logo" style={{ background: account.color }}>
-                      <Wallet size={23} />
-                    </div>
-                    <span className="card-status">فعال</span>
-                  </div>
-
-                  <h4>{account.bank}</h4>
-                  <p>{account.title}</p>
-
-                  <div className="card-number">
-                    <strong>{account.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}</strong>
-                  </div>
-
-                  <button
-                    className="outline-button"
-                    onClick={() => openAccountDetails(account)}
-                  >
-                    مشاهده اطلاعات
-                  </button>
-                </div>
-              ))
-            ) : (
-              <div className="no-results">
-                <Search size={28} aria-hidden="true" />
-                <p>هیچ حسابی پیدا نشد</p>
+        {activeView === 'financial' ? (
+          <FinancialModule
+            key={financialTab}
+            apiUrl={API_URL}
+            authenticatedRequest={authenticatedRequest}
+            initialTab={financialTab}
+          />
+        ) : (
+          <>
+            <section className="hero">
+              <div>
+                <span className="hero-label">مدیریت هوشمند اطلاعات بانکی</span>
+                <h1>همه حساب‌هایت، یک‌جا!</h1>
+                <p>اطلاعات حساب‌های بانکی خود را ساده و امن مدیریت کن.</p>
+                <button className="primary-button" onClick={() => setShowModal(true)}>
+                  <Plus size={19} />
+                  افزودن حساب جدید
+                </button>
               </div>
-            )}
-          </div>
-        </section>
+              <div className="hero-icon"><Wallet size={100} /></div>
+            </section>
+
+            <section className="stats">
+              <div className="stat-card">
+                <div className="stat-icon purple"><Wallet size={22} /></div>
+                <span>تعداد حساب‌ها</span>
+                <strong>{accounts.length}</strong>
+                <small>حساب بانکی ثبت‌شده</small>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-icon blue"><CreditCard size={22} /></div>
+                <span>کارت‌های بانکی</span>
+                <strong>{accounts.length}</strong>
+                <small>کارت ثبت‌شده</small>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-icon green"><ArrowUpLeft size={22} /></div>
+                <span>وضعیت حساب</span>
+                <strong className="status-text">فعال</strong>
+                <small>مدیریت اطلاعات شخصی</small>
+              </div>
+            </section>
+
+            <section className="accounts-section">
+              <div className="section-heading">
+                <div>
+                  <h3>حساب‌های بانکی من</h3>
+                  <p>لیست حساب‌های ثبت‌شده شما</p>
+                </div>
+                <button className="outline-button" onClick={() => setShowModal(true)}>
+                  <Plus size={17} />
+                  حساب جدید
+                </button>
+              </div>
+
+              <div className="account-search">
+                <Search className="search-icon" size={19} aria-hidden="true" />
+                <input
+                  id="account-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="جست‌وجو بر اساس بانک، عنوان حساب یا چهار رقم آخر کارت"
+                  aria-label="جست‌وجو در حساب‌های بانکی"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="clear-search"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="پاک کردن عبارت جست‌وجو"
+                    title="پاک کردن جست‌وجو"
+                  >
+                    <X size={17} />
+                  </button>
+                )}
+              </div>
+
+              <div className="accounts-grid">
+                {filteredAccounts.length > 0 ? (
+                  filteredAccounts.map((account) => (
+                    <div className="bank-card" key={account.id}>
+                      <div className="bank-card-top">
+                        <div className="bank-logo" style={{ background: account.color }}>
+                          <Wallet size={23} />
+                        </div>
+                        <span className="card-status">فعال</span>
+                      </div>
+
+                      <h4>{account.bank}</h4>
+                      <p>{account.title}</p>
+
+                      <div className="card-number">
+                        <strong>{account.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}</strong>
+                      </div>
+
+                      <button
+                        className="outline-button"
+                        onClick={() => openAccountDetails(account)}
+                      >
+                        مشاهده اطلاعات
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <div className="no-results">
+                    <Search size={28} aria-hidden="true" />
+                    <p>هیچ حسابی پیدا نشد</p>
+                  </div>
+                )}
+              </div>
+            </section>
+          </>
+        )}
       </main>
 
       {showModal && (

@@ -8,6 +8,7 @@ import { Pool } from 'pg'
 import { env } from './config/env.js'
 import authRoutes from './routes/authRoutes.js'
 import accountRoutes from './routes/accountRoutes.js'
+import financialRoutes from './routes/financialRoutes.js'
 import { csrfProtection } from './middleware/csrf.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { notFound } from './middleware/notFound.js'
@@ -47,5 +48,6 @@ app.use(session({
 app.use('/api', csrfProtection)
 app.use('/api/auth', authRoutes)
 app.use('/api/accounts', accountRoutes)
+app.use('/api/financial', financialRoutes)
 app.use(notFound)
 app.use(errorHandler)

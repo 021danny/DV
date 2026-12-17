@@ -8,28 +8,175 @@ datasource db {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  firstName    String
-  lastName     String
-  email        String        @unique
-  passwordHash String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  accounts     BankAccount[]
+  id                    String                 @id @default(cuid())
+  firstName             String
+  lastName              String
+  email                 String                 @unique
+  passwordHash          String
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  accounts              BankAccount[]
+  checks                FinancialCheck[]
+  loanPlans             LoanPlan[]
+  installments          Installment[]
+  financialRecords      FinancialRecord[]
+  financialTransactions FinancialTransaction[]
 }
 
 model BankAccount {
-  id           String   @id @default(cuid())
-  userId       String
-  bankName     String
-  title        String
-  cardNumber   String   @db.VarChar(16)
-  expiryMonth  String   @db.VarChar(2)
-  expiryYear   String   @db.VarChar(2)
-  color        String   @default("#8b5cf6")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  userId      String
+  bankName    String
+  title       String
+  cardNumber  String   @db.VarChar(16)
+  expiryMonth String   @db.VarChar(2)
+  expiryYear  String   @db.VarChar(2)
+  color       String   @default("#8b5cf6")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model FinancialCheck {
+  id               String      @id @default(cuid())
+  userId           String
+  title            String
+  amount           BigInt
+  type             CheckType
+  issueDate        DateTime
+  dueDate          DateTime
+  partyName        String
+  checkNumber      String?
+  bankName         String
+  accountReference String?
+  description      String?
+  status           CheckStatus
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dueDate])
+  @@index([userId, type])
+}
+
+model LoanPlan {
+  id               String        @id @default(cuid())
+  userId           String
+  title            String
+  type             LoanType
+  bankOrStoreName  String?
+  totalAmount      BigInt
+  installmentCount Int
+  startDate        DateTime
+  description      String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  installments     Installment[]
+
+  @@index([userId, startDate])
+}
+
+model Installment {
+  id          String            @id @default(cuid())
+  userId      String
+  planId      String
+  number      Int
+  amount      BigInt
+  dueDate     DateTime
+  status      InstallmentStatus @default(UNPAID)
+  paidAt      DateTime?
+  description String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan        LoanPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, number])
+  @@index([userId, dueDate])
+}
+
+model FinancialRecord {
+  id           String                 @id @default(cuid())
+  userId       String
+  title        String
+  type         FinancialRecordType
+  counterparty String
+  amount       BigInt
+  recordedAt   DateTime
+  dueDate      DateTime
+  description  String?
+  status       FinancialRecordStatus
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions FinancialTransaction[]
+
+  @@index([userId, dueDate])
+  @@index([userId, type])
+}
+
+model FinancialTransaction {
+  id           String          @id @default(cuid())
+  userId       String
+  recordId     String
+  amount       BigInt
+  transactedAt DateTime
+  description  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  record       FinancialRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([userId, transactedAt])
+  @@index([recordId])
+}
+
+model Session {
+  sid    String   @id @db.VarChar
+  sess   Json
+  expire DateTime @db.Timestamp(6)
+
+  @@map("session")
+}
+
+enum CheckType {
+  PAYABLE
+  RECEIVABLE
+}
+
+enum CheckStatus {
+  WAITING_PAYMENT
+  PAID
+  CANCELLED
+  WAITING_COLLECTION
+  COLLECTED
+  RETURNED
+}
+
+enum LoanType {
+  BANK_LOAN
+  INSTALLMENT_PURCHASE
+  OTHER
+}
+
+enum InstallmentStatus {
+  UNPAID
+  PAID
+  OVERDUE
+}
+
+enum FinancialRecordType {
+  DEBT
+  RECEIVABLE
+}
+
+enum FinancialRecordStatus {
+  UNPAID
+  PAID
+  UNRECEIVED
+  RECEIVED
+  CANCELLED
 }
