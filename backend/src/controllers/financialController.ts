@@ -497,14 +497,15 @@ export async function getDashboard(req: Request, res: Response) {
 export async function getCalendar(req: Request, res: Response) {
   const year = Number(req.query.year)
   const month = Number(req.query.month)
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+  const calendarType = req.query.calendarType === 'GREGORIAN' ? 'GREGORIAN' : 'JALALI'
+  if (!Number.isInteger(year) || year < 1 || !Number.isInteger(month) || month < 1 || month > 12) {
     throw httpError(400, 'سال و ماه تقویم نامعتبر است.')
   }
-  const firstGregorian = jalaali.toGregorian(year, month, 1)
-  const lastDay = jalaali.jalaaliMonthLength(year, month)
-  const lastGregorian = jalaali.toGregorian(year, month, lastDay)
-  const from = new Date(Date.UTC(firstGregorian.gy, firstGregorian.gm - 1, firstGregorian.gd, 12, 0, 0))
-  const to = new Date(Date.UTC(lastGregorian.gy, lastGregorian.gm - 1, lastGregorian.gd, 23, 59, 59))
+  const firstGregorian = calendarType === 'JALALI' ? jalaali.toGregorian(year, month, 1) : { gy: year, gm: month, gd: 1 }
+  const lastDay = calendarType === 'JALALI' ? jalaali.jalaaliMonthLength(year, month) : new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const lastGregorian = calendarType === 'JALALI' ? jalaali.toGregorian(year, month, lastDay) : { gy: year, gm: month, gd: lastDay }
+  const from = new Date(Date.UTC(firstGregorian.gy, firstGregorian.gm - 1, firstGregorian.gd, 0, 0, 0))
+  const to = new Date(Date.UTC(lastGregorian.gy, lastGregorian.gm - 1, lastGregorian.gd, 23, 59, 59, 999))
   const userId = req.session.userId!
 
   const [checks, installments, records] = await Promise.all([
@@ -515,24 +516,27 @@ export async function getCalendar(req: Request, res: Response) {
 
   const days: Record<string, Array<{ id: string; title: string; amount: number; type: string; status: string }>> = {}
   const add = (date: Date, item: { id: string; title: string; amount: bigint | number; type: string; status: string }) => {
-    const key = toJalaliDate(date)
+    const key = calendarType === 'JALALI'
+      ? toJalaliDate(date)
+      : `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`
     ;(days[key] ??= []).push({ id: item.id, title: item.title, amount: typeof item.amount === 'bigint' ? numberAmount(item.amount) : item.amount, type: item.type, status: item.status })
   }
   checks.forEach((item) => add(item.dueDate, { id: item.id, title: item.title, amount: item.amount, type: item.type === 'PAYABLE' ? 'چک پرداختنی' : 'چک دریافتی', status: item.status }))
   installments.forEach((item) => add(item.dueDate, { id: item.id, title: `${item.plan.title} - قسط ${item.number}`, amount: item.amount, type: 'قسط', status: item.status }))
   records.forEach((item) => add(item.dueDate, { id: item.id, title: item.title, amount: item.amount, type: item.type === 'DEBT' ? 'بدهی' : 'طلب', status: item.status }))
 
-  res.json({ year, month, days })
+  res.json({ year, month, calendarType, days })
 }
 
 export async function getReminders(req: Request, res: Response) {
   const userId = req.session.userId!
   const today = startOfToday()
   const inSeven = addDays(today, 7)
+  const settings = await prisma.userSettings.upsert({ where: { userId }, create: { userId }, update: {} })
   const [checks, installments, records] = await Promise.all([
-    prisma.financialCheck.findMany({ where: { userId } }),
-    prisma.installment.findMany({ where: { userId, status: { not: 'PAID' } }, include: { plan: true } }),
-    prisma.financialRecord.findMany({ where: { userId } }),
+    settings.checkRemindersEnabled ? prisma.financialCheck.findMany({ where: { userId } }) : Promise.resolve([]),
+    settings.installmentRemindersEnabled ? prisma.installment.findMany({ where: { userId, status: { not: 'PAID' } }, include: { plan: true } }) : Promise.resolve([]),
+    settings.debtRemindersEnabled || settings.receivableRemindersEnabled ? prisma.financialRecord.findMany({ where: { userId } }) : Promise.resolve([]),
   ])
 
   type Reminder = { id: string; title: string; amount: number; type: string; dueDate: string; status: string }
@@ -547,7 +551,8 @@ export async function getReminders(req: Request, res: Response) {
     reminders.push({ id: item.id, title: `${item.plan.title} - قسط ${item.number}`, amount: numberAmount(item.amount), type: 'قسط', dueDate: toJalaliDate(item.dueDate), status: item.status })
   })
   records.forEach((item) => {
-    if (!['PAID', 'RECEIVED', 'CANCELLED'].includes(item.status)) {
+    const enabled = item.type === 'DEBT' ? settings.debtRemindersEnabled : settings.receivableRemindersEnabled
+    if (enabled && !['PAID', 'RECEIVED', 'CANCELLED'].includes(item.status)) {
       reminders.push({ id: item.id, title: item.title, amount: numberAmount(item.amount), type: item.type === 'DEBT' ? 'بدهی' : 'طلب', dueDate: toJalaliDate(item.dueDate), status: item.status })
     }
   })

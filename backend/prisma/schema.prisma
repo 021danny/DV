@@ -21,6 +21,43 @@ model User {
   installments          Installment[]
   financialRecords      FinancialRecord[]
   financialTransactions FinancialTransaction[]
+  settings              UserSettings?
+  notifications         InAppNotification[]
+}
+
+model UserSettings {
+  userId                       String       @id
+  currency                     Currency     @default(TOMAN)
+  calendarType                 CalendarType @default(JALALI)
+  weekStartsOn                 WeekStart    @default(SATURDAY)
+  numberFormat                 NumberFormat @default(PERSIAN)
+  checkRemindersEnabled        Boolean      @default(true)
+  installmentRemindersEnabled  Boolean      @default(true)
+  debtRemindersEnabled         Boolean      @default(true)
+  receivableRemindersEnabled   Boolean      @default(true)
+  checkReminderDays            Int          @default(1)
+  installmentReminderDays      Int          @default(1)
+  debtReminderDays             Int          @default(1)
+  receivableReminderDays       Int          @default(1)
+  avatarData                   Bytes?
+  avatarMimeType               String?
+  createdAt                    DateTime     @default(now())
+  updatedAt                    DateTime     @updatedAt
+  user                         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model InAppNotification {
+  id          String                   @id @default(cuid())
+  userId      String
+  sourceType  NotificationSourceType
+  sourceId    String
+  scheduledFor DateTime
+  readAt      DateTime?
+  createdAt   DateTime                 @default(now())
+  user        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceType, sourceId])
+  @@index([userId, readAt, scheduledFor])
 }
 
 model BankAccount {
@@ -179,4 +216,32 @@ enum FinancialRecordStatus {
   UNRECEIVED
   RECEIVED
   CANCELLED
+}
+
+enum Currency {
+  TOMAN
+  RIAL
+}
+
+enum CalendarType {
+  JALALI
+  GREGORIAN
+}
+
+enum WeekStart {
+  SATURDAY
+  SUNDAY
+  MONDAY
+}
+
+enum NumberFormat {
+  PERSIAN
+  ENGLISH
+}
+
+enum NotificationSourceType {
+  CHECK
+  INSTALLMENT
+  DEBT
+  RECEIVABLE
 }

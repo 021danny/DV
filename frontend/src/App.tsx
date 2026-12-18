@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   LayoutDashboard,
   CreditCard,
@@ -14,8 +14,12 @@ import {
   LogOut,
   Eye,
   EyeOff,
+  CircleCheck,
 } from 'lucide-react'
 import FinancialModule from './FinancialModule'
+import SettingsModule from './SettingsModule'
+import { defaultUserSettings, type InAppNotification, type Profile, type UserSettings } from './types/settings'
+import { formatDate, formatMoney, formatNumber } from './utils/locale'
 
 type Account = {
   id: string
@@ -62,8 +66,12 @@ function App() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeView, setActiveView] = useState<'dashboard' | 'financial'>('dashboard')
+  const [activeView, setActiveView] = useState<'dashboard' | 'financial' | 'settings'>('dashboard')
   const [financialTab, setFinancialTab] = useState<'overview' | 'checks' | 'loans' | 'records' | 'calendar'>('overview')
+  const [preferences, setPreferences] = useState<UserSettings>(defaultUserSettings)
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [notifications, setNotifications] = useState<InAppNotification[]>([])
+  const [showNotifications, setShowNotifications] = useState(false)
 
   function accountFromApi(account: {
     id: string
@@ -105,6 +113,7 @@ function App() {
         if (meResponse.ok) {
           const meData = await meResponse.json()
           setCurrentUser(meData.user)
+          setProfile({ ...meData.user, avatar: null })
 
           const accountsResponse = await fetch(`${API_URL}/api/accounts`, { credentials: 'include' })
           if (accountsResponse.ok) {
@@ -135,7 +144,7 @@ function App() {
     void checkSession()
   }, [])
 
-  async function refreshCsrfToken() {
+  const refreshCsrfToken = useCallback(async () => {
     const response = await fetch(`${API_URL}/api/auth/csrf`, { credentials: 'include' })
     const data = await response.json().catch(() => ({}))
     if (!response.ok || typeof data.csrfToken !== 'string') {
@@ -143,9 +152,9 @@ function App() {
     }
     setCsrfToken(data.csrfToken)
     return data.csrfToken as string
-  }
+  }, [])
 
-  async function authenticatedRequest(path: string, options: RequestInit = {}, token = csrfToken) {
+  const authenticatedRequest = useCallback(async (path: string, options: RequestInit = {}, token = csrfToken) => {
     const response = await fetch(`${API_URL}${path}`, {
       ...options,
       credentials: 'include',
@@ -165,6 +174,58 @@ function App() {
       throw new Error(data.message || 'درخواست ناموفق بود.')
     }
     return data
+  }, [csrfToken])
+
+  const updateProfile = useCallback((value: Profile) => {
+    setProfile(value)
+    setCurrentUser((user) => user && (user.firstName !== value.firstName || user.lastName !== value.lastName || user.email !== value.email)
+      ? { ...user, firstName: value.firstName, lastName: value.lastName, email: value.email }
+      : user)
+  }, [])
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const data = await authenticatedRequest('/api/settings/notifications')
+      setNotifications(data.notifications)
+    } catch {
+      setNotifications([])
+    }
+  }, [authenticatedRequest])
+
+  const handlePreferencesChange = useCallback((value: UserSettings) => {
+    setPreferences(value)
+    void loadNotifications()
+  }, [loadNotifications])
+
+  useEffect(() => {
+    if (!currentUser) return
+    let active = true
+    Promise.all([
+      authenticatedRequest('/api/settings'),
+      authenticatedRequest('/api/settings/profile'),
+      authenticatedRequest('/api/settings/notifications'),
+    ]).then(([settingsData, profileData, notificationData]) => {
+      if (!active) return
+      setPreferences(settingsData.settings)
+      setProfile(profileData.profile)
+      setNotifications(notificationData.notifications)
+      setCurrentUser((user) => user && (user.firstName !== profileData.profile.firstName || user.lastName !== profileData.profile.lastName || user.email !== profileData.profile.email)
+        ? { ...user, firstName: profileData.profile.firstName, lastName: profileData.profile.lastName, email: profileData.profile.email }
+        : user)
+    }).catch(() => {
+      if (active) setNotifications([])
+    })
+    return () => { active = false }
+  }, [currentUser, authenticatedRequest])
+
+  async function markNotificationRead(notification: InAppNotification) {
+    if (notification.readAt) return
+    try {
+      await authenticatedRequest(`/api/settings/notifications/${notification.id}/read`, { method: 'PATCH' })
+      setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item))
+    } catch {
+      // Keep the notification unread if the update fails; the next refresh will retry.
+    }
   }
 
   async function addAccount(e: React.FormEvent<HTMLFormElement>) {
@@ -267,6 +328,7 @@ function App() {
         setCsrfToken(data.csrfToken)
       }
       setCurrentUser(data.user)
+      setProfile({ ...data.user, avatar: null })
       setPassword('')
       setConfirmPassword('')
       await loadAccounts()
@@ -285,6 +347,9 @@ function App() {
     try {
       await authenticatedRequest('/api/auth/logout', { method: 'POST' })
       setCurrentUser(null)
+      setProfile(null)
+      setPreferences(defaultUserSettings)
+      setNotifications([])
       setAccounts([])
       setSearchQuery('')
       setActiveView('dashboard')
@@ -456,7 +521,10 @@ function App() {
               </div>
             )}
           </div>
-          <a className="nav-item">
+          <a
+            className={`nav-item ${activeView === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveView('settings')}
+          >
             <Settings size={20} />
             <span>تنظیمات</span>
           </a>
@@ -464,7 +532,7 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="profile">
-            <div className="avatar">{currentUser.firstName.charAt(0).toUpperCase()}</div>
+            <div className="avatar">{profile?.avatar ? <img src={profile.avatar} alt="" /> : currentUser.firstName.charAt(0).toUpperCase()}</div>
             <div>
               <strong>{currentUser.firstName} {currentUser.lastName}</strong>
               <small>{currentUser.email}</small>
@@ -481,15 +549,24 @@ function App() {
         <header className="topbar">
           <div>
             <span className="welcome">خوش آمدید 👋</span>
-            <h2>{activeView === 'financial' ? 'مدیریت مالی' : 'داشبورد'}</h2>
+            <h2>{activeView === 'financial' ? 'مدیریت مالی' : activeView === 'settings' ? 'تنظیمات' : 'داشبورد'}</h2>
           </div>
 
           <div className="top-actions">
             <button className="icon-button"><Search size={19} /></button>
-            <button className="icon-button"><Bell size={19} /></button>
-            <div className="avatar">{currentUser.firstName.charAt(0).toUpperCase()}</div>
+            <div className="notification-anchor">
+              <button className="icon-button notification-button" aria-label="اعلان‌ها" onClick={() => { setShowNotifications((shown) => !shown); if (!showNotifications) void loadNotifications() }}><Bell size={19} />{notifications.some((item) => !item.readAt) && <i />}</button>
+              {showNotifications && <div className="notification-popover"><div className="notification-popover-heading"><strong>اعلان‌های سررسید</strong><span>{notifications.filter((item) => !item.readAt).length} خوانده‌نشده</span></div>{notifications.length ? notifications.map((item) => <button type="button" className={`notification-entry ${item.readAt ? 'read' : 'unread'}`} key={item.id} onClick={() => void markNotificationRead(item)}><span className="notification-entry-icon"><CircleCheck size={17} /></span><span className="notification-entry-copy"><strong>{item.title}</strong><small>{formatDate(item.dueDate, preferences)} · {formatMoney(item.amount, preferences)}</small><small>{item.type === 'CHECK' ? 'چک' : item.type === 'INSTALLMENT' ? 'قسط' : item.type === 'DEBT' ? 'بدهی' : 'طلب'}</small></span>{!item.readAt && <i />}</button>) : <p className="notification-empty">اعلان سررسید فعالی وجود ندارد.</p>}</div>}
+            </div>
+            <div className="avatar">{profile?.avatar ? <img src={profile.avatar} alt="" /> : currentUser.firstName.charAt(0).toUpperCase()}</div>
           </div>
         </header>
+
+        <nav className="mobile-app-nav" aria-label="ناوبری اصلی">
+          <button type="button" className={activeView === 'dashboard' ? 'active' : ''} onClick={() => setActiveView('dashboard')}><LayoutDashboard size={17} />داشبورد</button>
+          <button type="button" className={activeView === 'financial' ? 'active' : ''} onClick={() => { setActiveView('financial'); setFinancialTab('overview') }}><Wallet size={17} />مالی</button>
+          <button type="button" className={activeView === 'settings' ? 'active' : ''} onClick={() => setActiveView('settings')}><Settings size={17} />تنظیمات</button>
+        </nav>
 
         {activeView === 'financial' ? (
           <FinancialModule
@@ -497,6 +574,16 @@ function App() {
             apiUrl={API_URL}
             authenticatedRequest={authenticatedRequest}
             initialTab={financialTab}
+            preferences={preferences}
+          />
+        ) : activeView === 'settings' ? (
+          <SettingsModule
+            authenticatedRequest={authenticatedRequest}
+            profile={profile ?? { ...currentUser, avatar: null }}
+            preferences={preferences}
+            onProfileChange={updateProfile}
+            onPreferencesChange={handlePreferencesChange}
+            onCsrfTokenChange={setCsrfToken}
           />
         ) : (
           <>
@@ -517,14 +604,14 @@ function App() {
               <div className="stat-card">
                 <div className="stat-icon purple"><Wallet size={22} /></div>
                 <span>تعداد حساب‌ها</span>
-                <strong>{accounts.length}</strong>
+                <strong>{formatNumber(accounts.length, preferences)}</strong>
                 <small>حساب بانکی ثبت‌شده</small>
               </div>
 
               <div className="stat-card">
                 <div className="stat-icon blue"><CreditCard size={22} /></div>
                 <span>کارت‌های بانکی</span>
-                <strong>{accounts.length}</strong>
+                <strong>{formatNumber(accounts.length, preferences)}</strong>
                 <small>کارت ثبت‌شده</small>
               </div>
 
