@@ -35,6 +35,7 @@ export async function register(req: Request, res: Response) {
   req.session.regenerate((error) => {
     if (error) return res.status(500).json({ message: 'خطای ایجاد نشست.' })
     req.session.userId = user.id
+    req.session.authVersion = 0
     req.session.csrfToken = randomBytes(32).toString('hex')
     req.session.save((saveError) => {
       if (saveError) return res.status(500).json({ message: 'خطای ذخیره نشست.' })
@@ -45,7 +46,17 @@ export async function register(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   const data = loginSchema.parse(req.body)
-  const user = await prisma.user.findUnique({ where: { email: data.email } })
+  const [user] = await prisma.$queryRaw<Array<{
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    passwordHash: string
+    authVersion: number
+  }>>`
+    SELECT id, "firstName", "lastName", email, "passwordHash", "authVersion"
+    FROM "User" WHERE email = ${data.email}
+  `
   if (!user || !(await bcrypt.compare(data.password, user.passwordHash))) {
     throw httpError(401, 'ایمیل یا رمز عبور نادرست است.')
   }
@@ -53,6 +64,7 @@ export async function login(req: Request, res: Response) {
   req.session.regenerate((error) => {
     if (error) return res.status(500).json({ message: 'خطای ایجاد نشست.' })
     req.session.userId = user.id
+    req.session.authVersion = user.authVersion
     req.session.csrfToken = randomBytes(32).toString('hex')
     req.session.save((saveError) => {
       if (saveError) return res.status(500).json({ message: 'خطای ذخیره نشست.' })

@@ -140,11 +140,20 @@ export async function changePassword(req: Request, res: Response) {
   }
 
   const passwordHash = await bcrypt.hash(data.newPassword, 12)
-  await prisma.user.update({ where: { id: userId }, data: { passwordHash } })
+  const [auth] = await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash } })
+    const updated = await tx.$queryRaw<Array<{ authVersion: number }>>`
+      UPDATE "User" SET "authVersion" = "authVersion" + 1 WHERE id = ${userId}
+      RETURNING "authVersion"
+    `
+    await tx.$executeRaw`DELETE FROM "session" WHERE sess ->> 'userId' = ${userId}`
+    return updated
+  })
   await new Promise<void>((resolve, reject) => {
     req.session.regenerate((error) => {
       if (error) return reject(error)
       req.session.userId = userId
+      req.session.authVersion = auth.authVersion
       req.session.csrfToken = randomBytes(32).toString('hex')
       req.session.save((saveError) => saveError ? reject(saveError) : resolve())
     })

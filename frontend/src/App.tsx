@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import FinancialModule from './FinancialModule'
 import SettingsModule from './SettingsModule'
+import PasswordRecovery from './PasswordRecovery'
 import { defaultUserSettings, type InAppNotification, type Profile, type UserSettings } from './types/settings'
 import { formatDate, formatMoney, formatNumber } from './utils/locale'
 
@@ -54,7 +55,11 @@ function App() {
 
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [authChecked, setAuthChecked] = useState(false)
-  const [authView, setAuthView] = useState<'login' | 'register'>('login')
+  const [authView, setAuthView] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => {
+    if (window.location.pathname === '/forgot-password') return 'forgot'
+    if (window.location.pathname === '/reset-password') return 'reset'
+    return 'login'
+  })
   const [authError, setAuthError] = useState('')
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false)
   const [csrfToken, setCsrfToken] = useState('')
@@ -72,6 +77,16 @@ function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [notifications, setNotifications] = useState<InAppNotification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (window.location.pathname === '/forgot-password') setAuthView('forgot')
+      else if (window.location.pathname === '/reset-password') setAuthView('reset')
+      else setAuthView('login')
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   function accountFromApi(account: {
     id: string
@@ -367,8 +382,29 @@ function App() {
     }
   }
 
+  function navigateAuthView(view: 'login' | 'forgot' | 'reset') {
+    setAuthView(view)
+    const path = view === 'forgot' ? '/forgot-password' : view === 'reset' ? '/reset-password' : '/'
+    window.history.pushState(null, '', path)
+  }
+
   if (!authChecked) {
     return <div className="auth-shell" dir="rtl"><div className="auth-card">در حال بررسی نشست...</div></div>
+  }
+
+  if (authView === 'forgot' || authView === 'reset') {
+    return <PasswordRecovery
+      mode={authView}
+      apiUrl={API_URL}
+      onBackToLogin={() => navigateAuthView('login')}
+      onResetSuccess={() => {
+        setCurrentUser(null)
+        setProfile(null)
+        setPreferences(defaultUserSettings)
+        setNotifications([])
+        setAccounts([])
+      }}
+    />
   }
 
   if (!currentUser) {
@@ -446,6 +482,8 @@ function App() {
             )}
 
             {authError && <div className="auth-error">{authError}</div>}
+
+            {authView === 'login' && <button type="button" className="forgot-password-link" onClick={() => navigateAuthView('forgot')}>رمز عبور را فراموش کرده‌ام؟</button>}
 
             <button className="primary-button auth-submit" type="submit" disabled={isAuthSubmitting}>
               {isAuthSubmitting ? 'در حال پردازش...' : (authView === 'login' ? 'ورود' : 'ثبت‌نام')}
