@@ -115,6 +115,17 @@ function formatMoney(value: number) {
   return new Intl.NumberFormat('fa-IR').format(value) + ' تومان'
 }
 
+function toAsciiDigits(value: string) {
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const code = digit.charCodeAt(0)
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660)
+  })
+}
+
+function numericValue(value: string) {
+  return Number(toAsciiDigits(value).replace(/[٬,]/g, '').trim())
+}
+
 function JalaliDatePicker({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
   const pickerRef = useRef<(HTMLDivElement & { closeCalendar: () => void }) | null>(null)
   let dateValue: JalaliDateObject | undefined
@@ -133,7 +144,7 @@ function JalaliDatePicker({ value, onChange, label }: { value: string; onChange:
         ref={pickerRef}
         value={dateValue}
         onChange={(date: JalaliDateObject | null) => {
-          onChange(date ? date.format('YYYY/MM/DD') : '')
+          onChange(date ? toAsciiDigits(date.format('YYYY/MM/DD')) : '')
           window.requestAnimationFrame(() => pickerRef.current?.closeCalendar())
         }}
         format="YYYY/MM/DD"
@@ -258,8 +269,8 @@ export default function FinancialModule({ apiUrl, authenticatedRequest, initialT
       await authenticatedRequest(checkForm.id ? `/api/financial/checks/${checkForm.id}` : '/api/financial/checks', {
         method: checkForm.id ? 'PUT' : 'POST',
         body: JSON.stringify({
-          title: checkForm.title, amount: Number(checkForm.amount), type: checkForm.type,
-          issueDate: checkForm.issueDate, dueDate: checkForm.dueDate, partyName: checkForm.partyName,
+          title: checkForm.title, amount: numericValue(checkForm.amount), type: checkForm.type,
+          issueDate: toAsciiDigits(checkForm.issueDate), dueDate: toAsciiDigits(checkForm.dueDate), partyName: checkForm.partyName,
           checkNumber: checkForm.checkNumber, bankName: checkForm.bankName, accountReference: checkForm.accountReference,
           description: checkForm.description, status: checkForm.status || undefined,
         }),
@@ -277,8 +288,8 @@ export default function FinancialModule({ apiUrl, authenticatedRequest, initialT
         method: loanForm.id ? 'PUT' : 'POST',
         body: JSON.stringify({
           title: loanForm.title, type: loanForm.type, bankOrStoreName: loanForm.bankOrStoreName,
-          totalAmount: Number(loanForm.totalAmount), installmentCount: Number(loanForm.installmentCount),
-          startDate: loanForm.startDate, description: loanForm.description,
+          totalAmount: numericValue(loanForm.totalAmount), installmentCount: numericValue(loanForm.installmentCount),
+          startDate: toAsciiDigits(loanForm.startDate), description: loanForm.description,
         }),
       })
       setLoanModal(false)
@@ -294,8 +305,8 @@ export default function FinancialModule({ apiUrl, authenticatedRequest, initialT
         method: recordForm.id ? 'PUT' : 'POST',
         body: JSON.stringify({
           title: recordForm.title, type: recordForm.type, counterparty: recordForm.counterparty,
-          amount: Number(recordForm.amount), recordedAt: recordForm.recordedAt || undefined,
-          dueDate: recordForm.dueDate, description: recordForm.description, status: recordForm.status || undefined,
+          amount: numericValue(recordForm.amount), recordedAt: recordForm.recordedAt ? toAsciiDigits(recordForm.recordedAt) : undefined,
+          dueDate: toAsciiDigits(recordForm.dueDate), description: recordForm.description, status: recordForm.status || undefined,
         }),
       })
       setRecordModal(false)
@@ -318,7 +329,7 @@ export default function FinancialModule({ apiUrl, authenticatedRequest, initialT
     try {
       await authenticatedRequest(`/api/financial/records/${transactionRecord.id}/transactions`, {
         method: 'POST',
-        body: JSON.stringify({ amount: Number(transactionAmount), transactedAt: transactionDate || undefined, description: '' }),
+        body: JSON.stringify({ amount: numericValue(transactionAmount), transactedAt: transactionDate ? toAsciiDigits(transactionDate) : undefined, description: '' }),
       })
       setTransactionModal(false)
       setTransactionAmount('')
@@ -333,9 +344,9 @@ export default function FinancialModule({ apiUrl, authenticatedRequest, initialT
       await authenticatedRequest(`/api/financial/loans/${installmentPlanId}/installments/${installmentForm.id}`, {
         method: 'PUT',
         body: JSON.stringify({
-          amount: Number(installmentForm.amount), dueDate: installmentForm.dueDate,
+          amount: numericValue(installmentForm.amount), dueDate: toAsciiDigits(installmentForm.dueDate),
           status: installmentForm.status, description: installmentForm.description,
-          paidAt: installmentForm.status === 'PAID' ? (transactionDate || undefined) : null,
+          paidAt: installmentForm.status === 'PAID' ? (transactionDate ? toAsciiDigits(transactionDate) : undefined) : null,
         }),
       })
       setInstallmentModal(false)

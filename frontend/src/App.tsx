@@ -158,7 +158,12 @@ function App() {
 
     if (response.status === 204) return null
     const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.message || 'درخواست ناموفق بود.')
+    if (!response.ok) {
+      if (Array.isArray(data.errors)) {
+        console.error('[API validation failed]', { path, errors: data.errors })
+      }
+      throw new Error(data.message || 'درخواست ناموفق بود.')
+    }
     return data
   }
 

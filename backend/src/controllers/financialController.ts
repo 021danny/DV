@@ -7,8 +7,15 @@ import { httpError } from '../middleware/errorHandler.js'
 const jalaliDatePattern = /^\d{4}\/\d{1,2}\/\d{1,2}$/
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/
 
+function toAsciiDigits(value: string): string {
+  return value.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const code = digit.charCodeAt(0)
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660)
+  })
+}
+
 const moneySchema = z.coerce.number().int().positive().max(9007199254740991)
-const jalaliOrIsoDateSchema = z.string().trim().refine((value) => jalaliDatePattern.test(value) || isoDatePattern.test(value), 'تاریخ نامعتبر است.')
+const jalaliOrIsoDateSchema = z.string().trim().transform(toAsciiDigits).refine((value) => jalaliDatePattern.test(value) || isoDatePattern.test(value), 'تاریخ نامعتبر است.')
 
 function parseDate(value: string): Date {
   let year: number
